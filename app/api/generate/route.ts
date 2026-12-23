@@ -6,9 +6,9 @@ export const maxDuration = 300;
 
 const RequestSchema = z.object({ prompt: z.string().trim().min(8).max(2000) });
 const PlanSchema = z.object({
-  name: z.string().min(1).max(80), description: z.string().min(1).max(500),
+  name: z.string().min(1).max(80), description: z.string().min(1).max(2000),
   stack: z.array(z.string()).min(1).max(8), features: z.array(z.string()).min(2).max(10),
-  files: z.array(z.object({ path: z.string().min(1).max(120), purpose: z.string().min(1).max(500) })).min(4).max(12),
+  files: z.array(z.object({ path: z.string().min(1).max(120), purpose: z.string().min(1).max(1200) })).min(4).max(12),
 });
 const StepsSchema = z.object({ steps: z.array(z.object({
   path: z.string(), instructions: z.string().min(1).max(3000),
