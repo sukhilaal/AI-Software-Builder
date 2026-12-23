@@ -30,6 +30,8 @@ Create `.env.local` in the project root:
 
 ```dotenv
 GEMINI_API_KEY=your_google_ai_studio_key_here
+# Optional second key, tried when the primary key/model fails or returns no text
+GEMINI_FALLBACK_API_KEY=your_backup_google_ai_studio_key_here
 # Primary model and automatic fallbacks for temporary capacity errors
 GEMINI_MODEL=gemini-helium
 GEMINI_FALLBACK_MODELS=gemini-3.1-flash-lite,gemini-3.5-flash-lite
