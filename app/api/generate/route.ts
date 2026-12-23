@@ -15,23 +15,35 @@ const StepsSchema = z.object({ steps: z.array(z.object({
 })).min(4).max(12) });
 const CodeSchema = z.object({ content: z.string().min(1).max(50000) });
 const CORE_FILES = ["index.html", "style.css", "app.js", "README.md"];
+class ProviderError extends Error {
+  constructor(readonly status: number, message: string) { super(message); }
+}
 function isSafeProjectFile(path: string) {
   return path.length <= 120 && !path.startsWith("/") && !path.includes("\\") && !path.split("/").includes("..") && /^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.(?:html|css|js|md)$/.test(path);
 }
 
 async function ask<T>(system: string, user: string, schema: z.ZodType<T>, apiKey: string, model: string): Promise<T> {
-  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-    method: "POST", headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      generationConfig: { responseMimeType: "application/json", maxOutputTokens: 5000, temperature: 0.25 },
-      systemInstruction: { parts: [{ text: system }] },
-      contents: [{ role: "user", parts: [{ text: user }] }],
-    }),
-    signal: AbortSignal.timeout(120_000),
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const body = JSON.stringify({
+    generationConfig: { responseMimeType: "application/json", maxOutputTokens: 5000, temperature: 0.25 },
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: "user", parts: [{ text: user }] }],
   });
-  if (!response.ok) {
+  let response: Response | undefined;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      response = await fetch(endpoint, { method: "POST", headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" }, body, signal: AbortSignal.timeout(120_000) });
+      if (response.ok || ![429, 500, 503].includes(response.status) || attempt === 2) break;
+    } catch (error) {
+      if (attempt === 2) throw new Error("Gemini could not be reached after three attempts. Please try again shortly.");
+    }
+    await new Promise((resolve) => setTimeout(resolve, 800 * (attempt + 1)));
+  }
+  if (!response?.ok) {
+    if (!response) throw new Error("Gemini could not be reached. Please try again shortly.");
     const detail = await response.text();
-    throw new Error(response.status === 429 ? "The model rate limit was reached. Please wait a moment and try again." : `Gemini returned ${response.status}: ${detail.slice(0, 240)}`);
+    const message = response.status === 429 ? "Gemini rate limit reached after three attempts. Please wait a moment and try again." : `Gemini returned ${response.status}: ${detail.slice(0, 240)}`;
+    throw new ProviderError([429, 500, 503].includes(response.status) ? 503 : 502, message);
   }
   const payload = await response.json();
   const content = payload.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text ?? "").join("");
@@ -61,6 +73,6 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof z.ZodError) return NextResponse.json({ error: "Please provide a project idea between 8 and 2,000 characters." }, { status: 400 });
     const message = error instanceof Error ? error.message : "Generation failed. Please try again.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: message }, { status: error instanceof ProviderError ? error.status : 500 });
   }
 }
