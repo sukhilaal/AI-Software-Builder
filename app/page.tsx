@@ -1,0 +1,86 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { ArrowDownToLine, ArrowRight, Check, ChevronDown, Code2, ExternalLink, FileCode2, FolderPlus, LoaderCircle, Monitor, PanelLeftClose, Sparkles, WandSparkles } from "lucide-react";
+
+type GeneratedFile = { path: string; content: string };
+type Build = { id: string; name: string; prompt: string; createdAt: string; files: GeneratedFile[]; features: string[]; stack: string[] };
+const starters = ["A clean, minimal to-do list with filters", "A calculator with a soft, modern design", "A landing page for a neighborhood coffee shop"];
+const startersIcons = ["✓", "±", "✳"];
+
+export default function Home() {
+  const [prompt, setPrompt] = useState("");
+  const [builds, setBuilds] = useState<Build[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [generating, setGenerating] = useState(false);
+  const [stage, setStage] = useState(0);
+  const [error, setError] = useState("");
+  const [tab, setTab] = useState<"preview" | "code">("preview");
+  const active = builds.find((item) => item.id === selected) ?? null;
+  const entry = active?.files.find((file) => file.path === "index.html")?.content ?? "";
+  const preview = useMemo(() => entry.replace(/<link[^>]+href=["']style\.css["'][^>]*>/i, `<style>${active?.files.find((file) => file.path === "style.css")?.content ?? ""}</style>`).replace(/<script[^>]+src=["']app\.js["'][^>]*><\/script>/i, `<script>${(active?.files.find((file) => file.path === "app.js")?.content ?? "").replace(/<\/script/gi, "<\\/script")}</script>`), [entry, active]);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("buildbuddy-builds");
+      if (saved) { const items = JSON.parse(saved) as Build[]; setBuilds(items); if (items.length) setSelected(items[0].id); }
+    } catch { localStorage.removeItem("buildbuddy-builds"); }
+  }, []);
+
+  async function generate(value = prompt) {
+    if (generating || value.trim().length < 8) return;
+    setGenerating(true); setError(""); setStage(0); setPrompt(value);
+    const timer = setInterval(() => setStage((s) => Math.min(s + 1, 2)), 6500);
+    try {
+      const response = await fetch("/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: value.trim() }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "The build could not be completed.");
+      const build: Build = { id: crypto.randomUUID(), name: data.plan.name, prompt: value.trim(), createdAt: new Date().toISOString(), files: data.files, features: data.plan.features, stack: data.plan.stack };
+      const next = [build, ...builds].slice(0, 10);
+      setBuilds(next); setSelected(build.id); setTab("preview");
+      try { localStorage.setItem("buildbuddy-builds", JSON.stringify(next)); } catch { setError("Built successfully. Browser storage is full, so this project won’t persist after refresh."); }
+    } catch (err) { setError(err instanceof Error ? err.message : "Something went wrong."); }
+    finally { clearInterval(timer); setGenerating(false); }
+  }
+
+  function download() {
+    if (!active) return;
+    const files = active.files;
+    const html = files.find((file) => file.path === "index.html")?.content;
+    if (!html) return;
+    const source = html.replace(/<link[^>]+href=["']style\.css["'][^>]*>/i, () => {
+      const css = files.find((file) => file.path === "style.css")?.content ?? "";
+      return `<style>${css}</style>`;
+    }).replace(/<script([^>]+)src=["']app\.js["']([^>]*)><\/script>/i, () => `<script>${files.find((file) => file.path === "app.js")?.content ?? ""}</script>`);
+    const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob([source], { type: "text/html" })); link.download = `${active.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "buildbuddy-app"}.html`; link.click(); URL.revokeObjectURL(link.href);
+  }
+
+  return <main className="shell">
+    <aside className="sidebar">
+      <a className="brand" href="#home"><span className="brand-mark"><Code2 size={19} strokeWidth={2.4}/></span><span>buildbuddy<span className="brand-dot">.</span></span><span className="brand-tag">BETA</span></a>
+      <button className="new-project" onClick={() => { setSelected(null); setPrompt(""); setError(""); }}><FolderPlus size={16}/> New project <span>⌘ K</span></button>
+      <div className="side-label">YOUR PROJECTS {builds.length > 0 && <span>{builds.length}</span>}</div>
+      <div className="project-list">{builds.length ? builds.map((item) => <button key={item.id} className={`project-link ${selected === item.id ? "chosen" : ""}`} onClick={() => { setSelected(item.id); setError(""); }}><span className="project-mini"><FileCode2 size={14}/></span><span className="project-name">{item.name}</span><span className="project-arrow">›</span></button>) : <p className="empty-list">Your builds will show up here.</p>}</div>
+      <div className="sidebar-bottom"><div className="avatar">B</div><div className="profile"><strong>My workspace</strong><span>Free plan</span></div><ChevronDown size={15} className="profile-chevron"/></div>
+    </aside>
+
+    <section className="workspace" id="home">
+      <header className="topbar"><div className="breadcrumb"><PanelLeftClose size={17}/><span>Workspace</span><span className="slash">/</span><strong>{active?.name ?? "New project"}</strong></div><div className="top-actions"><span className="status-pill"><i/> All systems ready</span><button className="help-button" aria-label="Open GitHub" onClick={() => window.open("https://github.com", "_blank")}><Code2 size={17}/></button><button className="avatar tiny">B</button></div></header>
+      <div className="main-content">
+        {!active ? <div className="welcome"><div className="eyebrow"><span><Sparkles size={13}/></span> YOUR AI PRODUCT TEAM</div><h1>That idea of yours?<br/><span>Let’s build it.</span></h1><p className="intro">Describe what you have in mind. Your AI team will plan it, architect it, and write the code.</p>
+          <div className={`prompt-box ${generating ? "is-generating" : ""}`}><textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="A website that helps people…" rows={3} disabled={generating} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void generate(); }}/><div className="prompt-bottom"><div className="prompt-hint"><span className="sparkle-mini"><WandSparkles size={14}/></span> A little detail makes a big difference</div><button className="build-button" disabled={generating || prompt.trim().length < 8} onClick={() => void generate()}>{generating ? <><LoaderCircle className="spin" size={15}/> Building</> : <>Build it <ArrowRight size={15}/></>}</button></div></div>
+          {error && <div className="error-box">{error}</div>}
+          {generating ? <div className="progress"><div className="progress-track"><i style={{ width: `${(stage + 1) * 31}%` }}/></div><div className="steps">{["Making a plan", "Drawing the blueprint", "Writing your code"].map((name, i) => <div className={i <= stage ? "step on" : "step"} key={name}><span className="step-icon">{i < stage ? <Check size={12}/> : i === stage ? <LoaderCircle className="spin" size={12}/> : <span/>}</span>{name}</div>)}</div><p className="progress-note">Your team is putting the pieces together. This usually takes a minute or two.</p></div> : <div className="ideas"><div className="ideas-label">NEED A STARTING POINT?</div>{starters.map((idea, i) => <button className="idea" key={idea} onClick={() => { setPrompt(idea); void generate(idea); }}><span className="idea-symbol">{startersIcons[i]}</span>{idea}<ArrowRight size={13}/></button>)}</div>}
+          <div className="agent-row"><div className="agent-stack"><span>✳</span><span>⌘</span><span>✧</span></div><span>Planner</span><i/><span>Architect</span><i/><span>Coder</span><span className="agent-note">A three-agent team, working together</span></div>
+        </div> : <div className="build-view"><div className="build-heading"><div><div className="eyebrow"><span><Check size={12}/></span> PROJECT READY</div><h1>{active.name}</h1><p>{active.prompt}</p></div><button className="download-button" onClick={download}><ArrowDownToLine size={15}/> Download app</button></div>
+          <div className="detail-pills">{active.stack.map((s) => <span key={s}>{s}</span>)}<span>{active.files.length} files</span></div>
+          <div className="preview-card"><div className="preview-toolbar"><div className="tabs"><button onClick={() => setTab("preview")} className={tab === "preview" ? "active" : ""}><Monitor size={14}/> Preview</button><button onClick={() => setTab("code")} className={tab === "code" ? "active" : ""}><Code2 size={14}/> Code</button></div><span className="preview-url"><i/> localhost:3000</span><button className="preview-icon" title="Open preview in new tab" onClick={() => { const w = window.open(); if (w) { w.document.write(preview); w.document.close(); } }}><ExternalLink size={14}/></button></div>
+            {tab === "preview" ? <iframe className="preview-frame" title="Generated app preview" sandbox="allow-scripts" srcDoc={preview}/> : <div className="code-panel">{active.files.map((file) => <details key={file.path} open={file.path === "index.html"}><summary><FileCode2 size={14}/>{file.path}</summary><pre>{file.content}</pre></details>)}</div>}
+          </div>
+          <div className="feature-grid"><div className="feature-card"><div className="feature-title">Built for you <Sparkles size={14}/></div><ul>{active.features.map((feature) => <li key={feature}><Check size={13}/>{feature}</li>)}</ul></div><div className="feature-card files-card"><div className="feature-title">Project files <span>{active.files.length}</span></div>{active.files.map((file) => <div className="file-row" key={file.path}><FileCode2 size={14}/>{file.path}</div>)}</div></div>
+        </div>}
+      </div>
+      <footer className="footer"><span>Made for the things you haven’t built yet.</span><span>BuildBuddy <b>·</b> v0.1</span></footer>
+    </section>
+  </main>;
+}
