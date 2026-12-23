@@ -16,12 +16,34 @@ function isSafeProjectFile(path: string) {
   return path.length <= 120 && !path.startsWith("/") && !path.includes("\\") && !path.split("/").includes("..") && /^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.(?:html|css|js|md)$/.test(path);
 }
 
+function parseModelJson(raw: string): unknown {
+  const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+  try { return JSON.parse(cleaned); } catch { /* Look for a complete JSON object inside surrounding text. */ }
+  const start = cleaned.indexOf("{");
+  let depth = 0; let inString = false; let escaped = false;
+  for (let index = start; start >= 0 && index < cleaned.length; index++) {
+    const char = cleaned[index];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') inString = true;
+    else if (char === "{") depth++;
+    else if (char === "}" && --depth === 0) {
+      try { return JSON.parse(cleaned.slice(start, index + 1)); } catch { break; }
+    }
+  }
+  throw new Error("Gemini returned incomplete or malformed JSON. Please try again.");
+}
+
 class ProviderError extends Error { constructor(readonly status: number, message: string) { super(message); } }
 
-async function ask<T>(system: string, user: string, schema: z.ZodType<T>, apiKey: string, model: string, agent: string): Promise<T> {
+async function ask<T>(system: string, user: string, schema: z.ZodType<T>, apiKey: string, model: string, agent: string, formatAttempt = 0): Promise<T> {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const body = JSON.stringify({
-    generationConfig: { responseMimeType: "application/json", maxOutputTokens: 5000, temperature: 0.2 },
+    generationConfig: { responseMimeType: "application/json", maxOutputTokens: 8192, temperature: 0.2 },
     systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: user }] }],
   });
   let response: Response | undefined;
@@ -43,10 +65,15 @@ async function ask<T>(system: string, user: string, schema: z.ZodType<T>, apiKey
   const content = payload.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text ?? "").join("");
   if (typeof content !== "string" || !content) throw new Error("Gemini returned an empty response.");
   let parsed: unknown;
-  try { parsed = JSON.parse(content); } catch { throw new Error("Gemini returned invalid JSON. Please try again."); }
+  try { parsed = parseModelJson(content); }
+  catch (error) {
+    if (formatAttempt === 0) return ask(`${system}\nReturn only one complete, valid JSON object matching the requested shape. Do not use markdown or explanatory text.`, user, schema, apiKey, model, agent, 1);
+    throw error;
+  }
   const validated = schema.safeParse(parsed);
   if (!validated.success) {
     console.error("Gemini feedback agent response validation failed", { agent, issues: validated.error.issues.map(({ path, code, message }) => ({ path, code, message })) });
+    if (formatAttempt === 0) return ask(`${system}\nYour prior response failed output validation. Return a complete valid JSON object with the exact requested fields and types.`, user, schema, apiKey, model, agent, 1);
     throw new Error(`Gemini's ${agent} response did not match the expected format. Please try again.`);
   }
   return validated.data;
