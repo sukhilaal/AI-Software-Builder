@@ -16,7 +16,7 @@ The initial generator creates static HTML, CSS, and JavaScript apps. Projects ar
 ## Requirements
 
 - Node.js 20.9 or newer
-- A [Groq API key](https://console.groq.com/keys)
+- A [Gemini API key](https://aistudio.google.com/app/apikey)
 
 ## Run locally
 
@@ -27,9 +27,9 @@ npm install
 Create `.env.local` in the project root:
 
 ```dotenv
-GROQ_API_KEY=gsk_your_key_here
-# Optional; defaults to openai/gpt-oss-120b
-GROQ_MODEL=openai/gpt-oss-120b
+GEMINI_API_KEY=your_google_ai_studio_key_here
+# Optional; defaults to gemini-3.8-flash
+GEMINI_MODEL=gemini-3.8-flash
 ```
 
 Then start the app:
@@ -44,7 +44,7 @@ Open [http://localhost:3000](http://localhost:3000).
 
 1. Push this repository to GitHub.
 2. Import it into [Vercel](https://vercel.com/new).
-3. Add `GROQ_API_KEY` in **Project Settings → Environment Variables**. Add `GROQ_MODEL` only if you want to change the default.
+3. Add `GEMINI_API_KEY` in **Project Settings → Environment Variables**. Add `GEMINI_MODEL` only if you want to change the default.
 4. Deploy. The generation route allows up to 300 seconds because it calls the three agents in sequence.
 
 Do not commit `.env.local` or put a provider key in browser code. `.env*` files are ignored by Git.

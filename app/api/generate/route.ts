@@ -14,36 +14,40 @@ const StepsSchema = z.object({ steps: z.array(z.object({
   path: z.string(), instructions: z.string().min(1).max(3000),
 })).min(2).max(8) });
 const CodeSchema = z.object({ content: z.string().min(1).max(50000) });
-const SAFE_FILES = new Set(["index.html", "style.css", "app.js", "README.md", "package.json", "src/App.jsx", "src/styles.css", "src/main.jsx"]);
+const SAFE_FILES = new Set(["index.html", "style.css", "app.js", "README.md"]);
 
 async function ask<T>(system: string, user: string, schema: z.ZodType<T>, apiKey: string, model: string): Promise<T> {
-  const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST", headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model, temperature: 0.25, max_tokens: 5000, response_format: { type: "json_object" }, messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: "POST", headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      generationConfig: { responseMimeType: "application/json", maxOutputTokens: 5000, temperature: 0.25 },
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: "user", parts: [{ text: user }] }],
+    }),
     signal: AbortSignal.timeout(120_000),
   });
   if (!response.ok) {
     const detail = await response.text();
-    throw new Error(response.status === 429 ? "The model rate limit was reached. Please wait a moment and try again." : `Model provider returned ${response.status}: ${detail.slice(0, 240)}`);
+    throw new Error(response.status === 429 ? "The model rate limit was reached. Please wait a moment and try again." : `Gemini returned ${response.status}: ${detail.slice(0, 240)}`);
   }
   const payload = await response.json();
-  const content = payload.choices?.[0]?.message?.content;
-  if (typeof content !== "string") throw new Error("The model returned an empty response.");
+  const content = payload.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text ?? "").join("");
+  if (typeof content !== "string" || !content) throw new Error("Gemini returned an empty response.");
   let parsed: unknown;
-  try { parsed = JSON.parse(content); } catch { throw new Error("The model returned invalid JSON. Please try again."); }
+  try { parsed = JSON.parse(content); } catch { throw new Error("Gemini returned invalid JSON. Please try again."); }
   return schema.parse(parsed);
 }
 
 export async function POST(request: Request) {
   try {
     const input = RequestSchema.parse(await request.json());
-    const apiKey = process.env.GROQ_API_KEY;
-    if (!apiKey) return NextResponse.json({ error: "Add GROQ_API_KEY in your Vercel project settings or local .env.local to enable generation." }, { status: 503 });
-    const model = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) return NextResponse.json({ error: "Add GEMINI_API_KEY in your Vercel project settings or local .env.local to enable generation." }, { status: 503 });
+    const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
     const plan = await ask("You are a practical senior product planner. Convert the request into a concrete small web app plan. Use ONLY these file paths: index.html, style.css, app.js, README.md. Include all four paths. Return a JSON object matching {name,description,stack,features,files:[{path,purpose}]}.", input.prompt, PlanSchema, apiKey, model);
     const architecture = await ask("You are a senior frontend architect. Turn the plan into ordered implementation tasks with enough detail for a coding agent. Cover every supplied file. Keep everything a self-contained static HTML/CSS/JavaScript app. Return JSON {steps:[{path,instructions}]}.", JSON.stringify(plan), StepsSchema, apiKey, model);
     const steps = architecture.steps.filter((step) => SAFE_FILES.has(step.path));
-    if (steps.length < 2) throw new Error("The architecture agent returned unsafe or incomplete file paths. Please try again.");
+    if (steps.length !== SAFE_FILES.size || new Set(steps.map((step) => step.path)).size !== SAFE_FILES.size) throw new Error("The architect returned an incomplete or unsafe file list. Please try again.");
     const files = await Promise.all(steps.map(async (step) => {
       const result = await ask("You are a careful coding agent. Write the complete contents for exactly one file. Follow the task and product plan. Return JSON {content:string}. Do not include markdown fences or explanations. Make the app polished, responsive, accessible, and fully functional.", JSON.stringify({ plan, task: step }), CodeSchema, apiKey, model);
       return { path: step.path, content: result.content };
