@@ -29,8 +29,8 @@ Create `.env.local` in the project root:
 
 ```dotenv
 GEMINI_API_KEY=your_google_ai_studio_key_here
-# Optional; defaults to gemini-3.8-flash
-GEMINI_MODEL=gemini-3.8-flash
+# Optional; defaults to gemini-3.5-flash-lite
+GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
 Then start the app:
