@@ -41,25 +41,36 @@ function parseModelJson(raw: string): unknown {
 class ProviderError extends Error { constructor(readonly status: number, message: string) { super(message); } }
 
 async function ask<T>(system: string, user: string, schema: z.ZodType<T>, apiKey: string, model: string, agent: string, formatAttempt = 0): Promise<T> {
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const body = JSON.stringify({
     generationConfig: { responseMimeType: "application/json", maxOutputTokens: 8192, temperature: 0.2 },
     systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: user }] }],
   });
   let response: Response | undefined;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      response = await fetch(endpoint, { method: "POST", headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" }, body, signal: AbortSignal.timeout(120_000) });
-      if (response.ok || ![429, 500, 503].includes(response.status) || attempt === 2) break;
-    } catch {
-      if (attempt === 2) throw new Error("Gemini could not be reached after three attempts. Please try again shortly.");
+  const configuredFallbacks = process.env.GEMINI_FALLBACK_MODELS?.split(",").map((item) => item.trim()).filter((item) => /^[a-zA-Z0-9._-]+$/.test(item));
+  const models = [...new Set([model, ...(configuredFallbacks?.length ? configuredFallbacks : ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"])])];
+  for (const candidate of models) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidate)}:generateContent`;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        response = await fetch(endpoint, { method: "POST", headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" }, body, signal: AbortSignal.timeout(120_000) });
+        if (response.ok) break;
+        if (![429, 500, 503].includes(response.status)) {
+          if (response.status === 404) break;
+          throw new ProviderError(502, `Gemini returned ${response.status}. Please check the model settings and try again.`);
+        }
+      } catch (error) {
+        if (error instanceof ProviderError) throw error;
+        response = undefined;
+      }
+      if (attempt < 1) await new Promise((resolve) => setTimeout(resolve, 900 * (attempt + 1)));
     }
-    await new Promise((resolve) => setTimeout(resolve, 800 * (attempt + 1)));
+    if (response?.ok) break;
   }
   if (!response?.ok) {
-    if (!response) throw new Error("Gemini could not be reached. Please try again shortly.");
+    if (!response) throw new ProviderError(503, "Gemini models could not be reached. Please try again shortly.");
     const detail = await response.text();
-    throw new ProviderError([429, 500, 503].includes(response.status) ? 503 : 502, response.status === 429 ? "Gemini rate limit reached. Please wait a moment and try again." : `Gemini returned ${response.status}: ${detail.slice(0, 200)}`);
+    const message = [429, 500, 503].includes(response.status) ? "Gemini models are temporarily busy. BuildBuddy tried the primary model and its configured fallbacks; please try again shortly." : `Gemini returned ${response.status}: ${detail.slice(0, 200)}`;
+    throw new ProviderError([429, 500, 503].includes(response.status) ? 503 : 502, message);
   }
   const payload = await response.json();
   const content = payload.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text ?? "").join("");
@@ -87,7 +98,7 @@ export async function POST(request: Request) {
   try {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) return NextResponse.json({ error: "Add GEMINI_API_KEY in your Vercel project settings or local .env.local to enable fixes." }, { status: 503 });
-    const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+    const model = process.env.GEMINI_MODEL || "gemini-helium";
     const data = input.data;
     const filePaths = data.files.map((file) => file.path);
     const fixPlan = await ask(
