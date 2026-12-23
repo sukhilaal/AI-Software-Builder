@@ -50,12 +50,18 @@ async function ask<T>(system: string, user: string, schema: z.ZodType<T>, apiKey
   if (typeof content !== "string" || !content) throw new Error("Gemini returned an empty response.");
   let parsed: unknown;
   try { parsed = JSON.parse(content); } catch { throw new Error("Gemini returned invalid JSON. Please try again."); }
-  return schema.parse(parsed);
+  const validated = schema.safeParse(parsed);
+  if (!validated.success) throw new Error("Gemini returned a response that did not match the agent output format. Please try the build again.");
+  return validated.data;
 }
 
 export async function POST(request: Request) {
+  let body: unknown;
+  try { body = await request.json(); } catch { return NextResponse.json({ error: "Please send a valid project request." }, { status: 400 }); }
+  const inputResult = RequestSchema.safeParse(body);
+  if (!inputResult.success) return NextResponse.json({ error: "Please provide a project idea between 8 and 2,000 characters." }, { status: 400 });
   try {
-    const input = RequestSchema.parse(await request.json());
+    const input = inputResult.data;
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) return NextResponse.json({ error: "Add GEMINI_API_KEY in your Vercel project settings or local .env.local to enable generation." }, { status: 503 });
     const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
@@ -71,7 +77,6 @@ export async function POST(request: Request) {
     }));
     return NextResponse.json({ plan, files });
   } catch (error) {
-    if (error instanceof z.ZodError) return NextResponse.json({ error: "Please provide a project idea between 8 and 2,000 characters." }, { status: 400 });
     const message = error instanceof Error ? error.message : "Generation failed. Please try again.";
     return NextResponse.json({ error: message }, { status: error instanceof ProviderError ? error.status : 500 });
   }
