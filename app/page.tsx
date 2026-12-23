@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { strToU8, zipSync } from "fflate";
-import { ArrowDownToLine, ArrowRight, Check, ChevronDown, Code2, ExternalLink, FileCode2, FolderPlus, LoaderCircle, Monitor, PanelLeftClose, Sparkles, WandSparkles } from "lucide-react";
+import { ArrowDownToLine, ArrowRight, Check, ChevronDown, Code2, ExternalLink, FileCode2, FolderPlus, LoaderCircle, Monitor, PanelLeftClose, Sparkles, WandSparkles, Wrench } from "lucide-react";
 
 type GeneratedFile = { path: string; content: string };
 type Build = { id: string; name: string; prompt: string; createdAt: string; files: GeneratedFile[]; features: string[]; stack: string[] };
@@ -42,6 +42,10 @@ export default function Home() {
   const [generating, setGenerating] = useState(false);
   const [stage, setStage] = useState(0);
   const [error, setError] = useState("");
+  const [feedback, setFeedback] = useState("");
+  const [fixing, setFixing] = useState(false);
+  const [fixError, setFixError] = useState("");
+  const [fixMessage, setFixMessage] = useState("");
   const [tab, setTab] = useState<"preview" | "code">("preview");
   const active = builds.find((item) => item.id === selected) ?? null;
   const entry = active?.files.find((file) => file.path === "index.html")?.content ?? "";
@@ -65,9 +69,26 @@ export default function Home() {
       const build: Build = { id: crypto.randomUUID(), name: data.plan.name, prompt: value.trim(), createdAt: new Date().toISOString(), files: data.files, features: data.plan.features, stack: data.plan.stack };
       const next = [build, ...builds].slice(0, 10);
       setBuilds(next); setSelected(build.id); setTab("preview");
+      setFeedback(""); setFixError(""); setFixMessage("");
       try { localStorage.setItem("buildbuddy-builds", JSON.stringify(next)); } catch { setError("Built successfully. Browser storage is full, so this project won’t persist after refresh."); }
     } catch (err) { setError(err instanceof Error ? err.message : "Something went wrong."); }
     finally { clearInterval(timer); setGenerating(false); }
+  }
+
+  async function applyFeedback() {
+    if (!active || fixing || feedback.trim().length < 8) return;
+    setFixing(true); setFixError(""); setFixMessage("");
+    try {
+      const response = await fetch("/api/fix", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ projectName: active.name, projectPrompt: active.prompt, files: active.files, feedback: feedback.trim() }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not apply that feedback.");
+      const changes = new Map<string, string>(data.files.map((file: GeneratedFile) => [file.path, file.content]));
+      const updated = { ...active, files: active.files.map((file) => changes.has(file.path) ? { ...file, content: changes.get(file.path)! } : file) };
+      const next = builds.map((build) => build.id === active.id ? updated : build);
+      setBuilds(next); setFixMessage(`Updated ${data.files.length} file${data.files.length === 1 ? "" : "s"}. Review the preview, then send another note if needed.`); setFeedback("");
+      try { localStorage.setItem("buildbuddy-builds", JSON.stringify(next)); } catch { setFixMessage("Fix applied and preview refreshed. Browser storage is full, so this change won’t persist after refresh."); }
+    } catch (err) { setFixError(err instanceof Error ? err.message : "Could not apply that feedback."); }
+    finally { setFixing(false); }
   }
 
   function download() {
@@ -99,6 +120,7 @@ export default function Home() {
             {tab === "preview" ? <iframe className="preview-frame" title="Generated app preview" sandbox="allow-scripts" srcDoc={preview}/> : <div className="code-panel">{active.files.map((file) => <details key={file.path} open={file.path === "index.html"}><summary><FileCode2 size={14}/>{file.path}</summary><pre>{file.content}</pre></details>)}</div>}
           </div>
           <div className="feature-grid"><div className="feature-card"><div className="feature-title">Built for you <Sparkles size={14}/></div><ul>{active.features.map((feature) => <li key={feature}><Check size={13}/>{feature}</li>)}</ul></div><div className="feature-card files-card"><div className="feature-title">Project files <span>{active.files.length}</span></div>{active.files.map((file) => <div className="file-row" key={file.path}><FileCode2 size={14}/>{file.path}</div>)}</div></div>
+          <section className="feedback-card"><div className="feedback-icon"><Wrench size={16}/></div><div className="feedback-copy"><h2>What’s working? What needs a fix?</h2><p>Tell your AI team what you expected and what happened. It will update the affected files and refresh the preview.</p></div><textarea value={feedback} onChange={(event) => { setFeedback(event.target.value); setFixError(""); }} placeholder="Example: In the tic-tac-toe game, clicking a square doesn't show X or O. Fix the move display and make sure turns alternate." maxLength={3000} rows={3} disabled={fixing}/><div className="feedback-actions"><span>{feedback.length}/3000</span><button onClick={() => void applyFeedback()} disabled={fixing || feedback.trim().length < 8}>{fixing ? <><LoaderCircle className="spin" size={14}/> Applying fix</> : <><Wrench size={14}/> Fix with AI</>}</button></div>{fixError && <p className="feedback-error" role="alert">{fixError}</p>}{fixMessage && <p className="feedback-success" role="status">{fixMessage}</p>}</section>
         </div>}
       </div>
       <footer className="footer"><span>Made for the things you haven’t built yet.</span><span>BuildBuddy <b>·</b> v0.1</span></footer>

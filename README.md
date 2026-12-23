@@ -9,6 +9,7 @@ BuildBuddy is a small AI software team in a web app. Describe an idea and three 
 - Writes up to 12 project files with coding agents and validates structured model responses.
 - Supports static multi-page websites with local HTML, CSS, JavaScript, and Markdown files.
 - Shows an isolated browser preview, including local page navigation, and the generated source files.
+- Accepts a report of what works and what does not, then has an architect and coder update the affected files and refresh the preview.
 - Saves up to ten projects in browser storage and downloads the full project as a ZIP.
 - Keeps the provider API key in server environment variables.
 
@@ -55,6 +56,7 @@ Do not commit `.env.local` or put a provider key in browser code. `.env*` files 
 ```text
 app/
   api/generate/route.ts  Planner, architect, and coder API
+  api/fix/route.ts       Feedback triage and targeted code repair API
   globals.css            Basic responsive interface styles
   layout.tsx             App metadata and root layout
   page.tsx               Prompt, project history, preview, and download
