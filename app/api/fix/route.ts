@@ -40,15 +40,17 @@ function parseModelJson(raw: string): unknown {
 
 class ProviderError extends Error { constructor(readonly status: number, message: string) { super(message); } }
 
-async function ask<T>(system: string, user: string, schema: z.ZodType<T>, apiKey: string, model: string, agent: string, formatAttempt = 0): Promise<T> {
+async function ask<T>(system: string, user: string, schema: z.ZodType<T>, apiKey: string, model: string, agent: string, formatAttempt = 0, triedModels: string[] = []): Promise<T> {
   const body = JSON.stringify({
     generationConfig: { responseMimeType: "application/json", maxOutputTokens: 8192, temperature: 0.2 },
     systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: user }] }],
   });
   let response: Response | undefined;
   const configuredFallbacks = process.env.GEMINI_FALLBACK_MODELS?.split(",").map((item) => item.trim()).filter((item) => /^[a-zA-Z0-9._-]+$/.test(item));
-  const models = [...new Set([model, ...(configuredFallbacks?.length ? configuredFallbacks : ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"])])];
+  const models = [...new Set([model, ...(configuredFallbacks?.length ? configuredFallbacks : ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"])])].filter((candidate) => !triedModels.includes(candidate));
+  const attemptedModels: string[] = [];
   for (const candidate of models) {
+    attemptedModels.push(candidate);
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidate)}:generateContent`;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
@@ -74,7 +76,12 @@ async function ask<T>(system: string, user: string, schema: z.ZodType<T>, apiKey
   }
   const payload = await response.json();
   const content = payload.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text ?? "").join("");
-  if (typeof content !== "string" || !content) throw new Error("Gemini returned an empty response.");
+  if (typeof content !== "string" || !content.trim()) {
+    const nextModel = models.find((candidate) => !attemptedModels.includes(candidate));
+    if (nextModel) return ask(system, user, schema, apiKey, nextModel, agent, formatAttempt, [...triedModels, ...attemptedModels]);
+    const finishReason = payload.candidates?.[0]?.finishReason;
+    throw new ProviderError(503, `Gemini returned no text${finishReason ? ` (${finishReason})` : ""}. BuildBuddy tried its available model fallbacks. Please try again shortly.`);
+  }
   let parsed: unknown;
   try { parsed = parseModelJson(content); }
   catch (error) {
