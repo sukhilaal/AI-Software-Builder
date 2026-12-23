@@ -74,10 +74,14 @@ export async function POST(request: Request) {
     const architecture = await ask("You are a senior web architect. Create one ordered, detailed implementation task for every planned file. The steps array must have exactly as many items as the files array. Each step path must exactly match one planned file path, once. Keep instructions concise enough for a coder to finish a single file. Make the set a cohesive, polished, responsive and functional website. Use semantic accessible HTML, plain CSS and modern browser JavaScript. Keep external packages unnecessary. Describe visual design and working interactions. Return JSON {steps:[{path,instructions}]}.", JSON.stringify(plan), StepsSchema, apiKey, model, "architect");
     const steps = architecture.steps.filter((step) => isSafeProjectFile(step.path));
     if (steps.length !== planned.length || new Set(steps.map((step) => step.path)).size !== steps.length || planned.some((path) => !steps.some((step) => step.path === path))) throw new Error("The architect returned an incomplete or unsafe task list. Please try again.");
-    const files = await Promise.all(steps.map(async (step) => {
-      const result = await ask("You are a careful coding agent. Write the complete source contents for exactly one file. Follow the task and product plan. Return one JSON object with a single string field named content. Do not add any other fields, markdown fences, or explanations. Make the app polished, responsive, accessible, and functional.", JSON.stringify({ plan, task: step }), CodeSchema, apiKey, model, `coder:${step.path}`);
-      return { path: step.path, content: result.content };
-    }));
+    const files: { path: string; content: string }[] = [];
+    for (let index = 0; index < steps.length; index += 3) {
+      const batch = await Promise.all(steps.slice(index, index + 3).map(async (step) => {
+        const result = await ask("You are a careful coding agent. Write the complete source contents for exactly one file. Follow the task and product plan. Return one JSON object with a single string field named content. Do not add any other fields, markdown fences, or explanations. Make the app polished, responsive, accessible, and functional.", JSON.stringify({ plan, task: step }), CodeSchema, apiKey, model, `coder:${step.path}`);
+        return { path: step.path, content: result.content };
+      }));
+      files.push(...batch);
+    }
     return NextResponse.json({ plan, files });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Generation failed. Please try again.";
