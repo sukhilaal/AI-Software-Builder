@@ -1,12 +1,39 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { strToU8, zipSync } from "fflate";
 import { ArrowDownToLine, ArrowRight, Check, ChevronDown, Code2, ExternalLink, FileCode2, FolderPlus, LoaderCircle, Monitor, PanelLeftClose, Sparkles, WandSparkles } from "lucide-react";
 
 type GeneratedFile = { path: string; content: string };
 type Build = { id: string; name: string; prompt: string; createdAt: string; files: GeneratedFile[]; features: string[]; stack: string[] };
 const starters = ["A clean, minimal to-do list with filters", "A calculator with a soft, modern design", "A landing page for a neighborhood coffee shop"];
 const startersIcons = ["✓", "±", "✳"];
+
+function inlineAssets(html: string, files: GeneratedFile[]) {
+  let result = html;
+  for (const file of files) {
+    const safePath = file.path.split(".").join("\\.");
+    if (file.path.endsWith(".css")) {
+      const css = file.content.replace(new RegExp("</style", "gi"), "<" + "\\/" + "style");
+      result = result.replace(new RegExp(`<link\\b(?=[^>]*\\bhref=["']${safePath}["'])[^>]*>`, "gi"), `<style>${css}</style>`);
+    } else if (file.path.endsWith(".js")) {
+      const javascript = file.content.replace(new RegExp("</script", "gi"), "<" + "\\/" + "script");
+      result = result.replace(new RegExp(`<script\\b(?=[^>]*\\bsrc=["']${safePath}["'])[^>]*>\\s*<\\/script>`, "gi"), `<script>${javascript}</script>`);
+    }
+  }
+  return result;
+}
+
+function createPreview(files: GeneratedFile[]) {
+  const pages = files.filter((file) => file.path.endsWith(".html"));
+  const pageMap: Record<string, string> = {};
+  for (const page of pages) pageMap[`/${page.path}`] = inlineAssets(page.content, files);
+  pageMap["/"] = pageMap["/index.html"] ?? "";
+  const initial = pageMap["/index.html"] || pageMap["/"] || "";
+  const safeMap = JSON.stringify(pageMap).replace(/</g, "\\u003c");
+  const navigation = `<script>(()=>{const pages=${safeMap};let current="/";document.addEventListener("click",e=>{const a=e.target.closest("a[href]");if(!a)return;const u=new URL(a.getAttribute("href"),"https://buildbuddy.preview/");if(pages[u.pathname]){e.preventDefault();current=u.pathname;document.open();document.write(pages[current]);document.close()}})})();</script>`;
+  return initial.replace(/<\/body>/i, `${navigation}</body>`);
+}
 
 export default function Home() {
   const [prompt, setPrompt] = useState("");
@@ -18,7 +45,7 @@ export default function Home() {
   const [tab, setTab] = useState<"preview" | "code">("preview");
   const active = builds.find((item) => item.id === selected) ?? null;
   const entry = active?.files.find((file) => file.path === "index.html")?.content ?? "";
-  const preview = useMemo(() => entry.replace(/<link[^>]+href=["']style\.css["'][^>]*>/i, `<style>${active?.files.find((file) => file.path === "style.css")?.content ?? ""}</style>`).replace(/<script[^>]+src=["']app\.js["'][^>]*><\/script>/i, `<script>${(active?.files.find((file) => file.path === "app.js")?.content ?? "").replace(/<\/script/gi, "<\\/script")}</script>`), [entry, active]);
+  const preview = useMemo(() => active ? createPreview(active.files) : entry, [active, entry]);
 
   useEffect(() => {
     try {
@@ -45,14 +72,8 @@ export default function Home() {
 
   function download() {
     if (!active) return;
-    const files = active.files;
-    const html = files.find((file) => file.path === "index.html")?.content;
-    if (!html) return;
-    const source = html.replace(/<link[^>]+href=["']style\.css["'][^>]*>/i, () => {
-      const css = files.find((file) => file.path === "style.css")?.content ?? "";
-      return `<style>${css}</style>`;
-    }).replace(/<script([^>]+)src=["']app\.js["']([^>]*)><\/script>/i, () => `<script>${files.find((file) => file.path === "app.js")?.content ?? ""}</script>`);
-    const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob([source], { type: "text/html" })); link.download = `${active.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "buildbuddy-app"}.html`; link.click(); URL.revokeObjectURL(link.href);
+    const archive = zipSync(Object.fromEntries(active.files.map((file) => [file.path, strToU8(file.content)])));
+    const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob([archive], { type: "application/zip" })); link.download = `${active.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "buildbuddy-app"}.zip`; link.click(); URL.revokeObjectURL(link.href);
   }
 
   return <main className="shell">
@@ -72,7 +93,7 @@ export default function Home() {
           {error && <div className="error-box">{error}</div>}
           {generating ? <div className="progress"><div className="progress-track"><i style={{ width: `${(stage + 1) * 31}%` }}/></div><div className="steps">{["Making a plan", "Drawing the blueprint", "Writing your code"].map((name, i) => <div className={i <= stage ? "step on" : "step"} key={name}><span className="step-icon">{i < stage ? <Check size={12}/> : i === stage ? <LoaderCircle className="spin" size={12}/> : <span/>}</span>{name}</div>)}</div><p className="progress-note">Your team is putting the pieces together. This usually takes a minute or two.</p></div> : <div className="ideas"><div className="ideas-label">NEED A STARTING POINT?</div>{starters.map((idea, i) => <button className="idea" key={idea} onClick={() => { setPrompt(idea); void generate(idea); }}><span className="idea-symbol">{startersIcons[i]}</span>{idea}<ArrowRight size={13}/></button>)}</div>}
           <div className="agent-row"><div className="agent-stack"><span>✳</span><span>⌘</span><span>✧</span></div><span>Planner</span><i/><span>Architect</span><i/><span>Coder</span><span className="agent-note">A three-agent team, working together</span></div>
-        </div> : <div className="build-view"><div className="build-heading"><div><div className="eyebrow"><span><Check size={12}/></span> PROJECT READY</div><h1>{active.name}</h1><p>{active.prompt}</p></div><button className="download-button" onClick={download}><ArrowDownToLine size={15}/> Download app</button></div>
+        </div> : <div className="build-view"><div className="build-heading"><div><div className="eyebrow"><span><Check size={12}/></span> PROJECT READY</div><h1>{active.name}</h1><p>{active.prompt}</p></div><button className="download-button" onClick={download}><ArrowDownToLine size={15}/> Download project</button></div>
           <div className="detail-pills">{active.stack.map((s) => <span key={s}>{s}</span>)}<span>{active.files.length} files</span></div>
           <div className="preview-card"><div className="preview-toolbar"><div className="tabs"><button onClick={() => setTab("preview")} className={tab === "preview" ? "active" : ""}><Monitor size={14}/> Preview</button><button onClick={() => setTab("code")} className={tab === "code" ? "active" : ""}><Code2 size={14}/> Code</button></div><span className="preview-url"><i/> localhost:3000</span><button className="preview-icon" title="Open preview in new tab" onClick={() => { const w = window.open(); if (w) { w.document.write(preview); w.document.close(); } }}><ExternalLink size={14}/></button></div>
             {tab === "preview" ? <iframe className="preview-frame" title="Generated app preview" sandbox="allow-scripts" srcDoc={preview}/> : <div className="code-panel">{active.files.map((file) => <details key={file.path} open={file.path === "index.html"}><summary><FileCode2 size={14}/>{file.path}</summary><pre>{file.content}</pre></details>)}</div>}

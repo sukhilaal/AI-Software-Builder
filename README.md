@@ -6,12 +6,13 @@ BuildBuddy is a small AI software team in a web app. Describe an idea and three 
 
 - Builds a structured app plan with a model, including features and a file list.
 - Turns that plan into ordered implementation tasks.
-- Writes each project file with a coding agent and validates structured model responses.
-- Shows an isolated browser preview and the generated source files.
-- Saves up to ten projects in browser storage and downloads a self-contained HTML copy.
+- Writes up to 12 project files with coding agents and validates structured model responses.
+- Supports static multi-page websites with local HTML, CSS, JavaScript, and Markdown files.
+- Shows an isolated browser preview, including local page navigation, and the generated source files.
+- Saves up to ten projects in browser storage and downloads the full project as a ZIP.
 - Keeps the provider API key in server environment variables.
 
-The initial generator creates static HTML, CSS, and JavaScript apps. Projects are stored in the current browser; they are not uploaded to a database or GitHub. Download the generated HTML to keep or share a working prototype.
+The initial generator creates static HTML, CSS, and JavaScript websites. Projects are stored in the current browser; they are not uploaded to a database or GitHub. Download the ZIP to keep the complete generated website.
 
 ## Requirements
 
