@@ -57,7 +57,7 @@ export default function Home() {
 
   useEffect(() => {
     const slashTimer = setTimeout(() => setLoadingMark("</"), 360);
-    const dotTimer = setTimeout(() => setLoadingMark("</."), 760);
+    const dotTimer = setTimeout(() => setLoadingMark("</>"), 760);
     const closeTimer = setTimeout(() => setShowLoadingScreen(false), 2700);
     return () => { clearTimeout(slashTimer); clearTimeout(dotTimer); clearTimeout(closeTimer); };
   }, []);
@@ -96,7 +96,7 @@ export default function Home() {
 
   if (showLoadingScreen) return <main className="loading-screen" aria-label="AI Software Builder is loading">
     <div className="loading-lockup">
-      <div className={`loading-mark ${loadingMark === "</." ? "loading-mark-blink" : ""}`} aria-label="Loading">{loadingMark}</div>
+      <div className={`loading-mark ${loadingMark === "</>" ? "loading-mark-blink" : ""}`} aria-label="Loading">{loadingMark}</div>
       <h1>AI Software Builder</h1>
       <span className="signature loading-signature"><span>Made By Om Aman Srivastava</span><i/></span>
     </div>
