@@ -93,7 +93,7 @@ export default function Home() {
   useEffect(() => {
     try {
       const saved = localStorage.getItem("buildbuddy-builds");
-      if (saved) { const items = JSON.parse(saved) as Build[]; setBuilds(items); if (items.length) setSelected(items[0].id); }
+      if (saved) { const items = JSON.parse(saved) as Build[]; setBuilds(items); }
     } catch { localStorage.removeItem("buildbuddy-builds"); }
   }, []);
 
