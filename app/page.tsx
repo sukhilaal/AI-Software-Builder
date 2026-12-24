@@ -37,6 +37,8 @@ function createPreview(files: GeneratedFile[]) {
 
 export default function Home() {
   const [prompt, setPrompt] = useState("");
+  const [demoPrompt, setDemoPrompt] = useState("");
+  const [signatureText, setSignatureText] = useState("");
   const [builds, setBuilds] = useState<Build[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
@@ -51,6 +53,42 @@ export default function Home() {
   const active = builds.find((item) => item.id === selected) ?? null;
   const entry = active?.files.find((file) => file.path === "index.html")?.content ?? "";
   const preview = useMemo(() => active ? createPreview(active.files) : entry, [active, entry]);
+
+  useEffect(() => {
+    const examples = ["Build a to-do website for me", "Create a portfolio website for me", "Make a Flappy Bird game for me"];
+    let phraseIndex = 0;
+    let characterIndex = 0;
+    let deleting = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const phrase = examples[phraseIndex];
+      characterIndex += deleting ? -1 : 1;
+      setDemoPrompt(phrase.slice(0, characterIndex));
+      if (!deleting && characterIndex === phrase.length) {
+        deleting = true;
+        timer = setTimeout(tick, 1250);
+        return;
+      }
+      if (deleting && characterIndex === 0) {
+        deleting = false;
+        phraseIndex = (phraseIndex + 1) % examples.length;
+      }
+      timer = setTimeout(tick, deleting ? 38 : 72);
+    };
+    timer = setTimeout(tick, 450);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    const signature = "Made by Om Aman Srivastava";
+    let index = 0;
+    const timer = setInterval(() => {
+      index += 1;
+      setSignatureText(signature.slice(0, index));
+      if (index >= signature.length) clearInterval(timer);
+    }, 64);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     try {
@@ -104,7 +142,7 @@ export default function Home() {
 
   return <main className="shell">
     <aside className="sidebar">
-      <a className="brand" href="#home"><span className="brand-mark"><Code2 size={19} strokeWidth={2.4}/></span><span>buildbuddy<span className="brand-dot">.</span></span><span className="brand-tag">BETA</span></a>
+      <a className="brand" href="#home"><span className="brand-mark"><Code2 size={19} strokeWidth={2.4}/></span><span>AI-Software-builder</span><span className="brand-tag">BETA</span></a>
       <button className="new-project" onClick={() => { setSelected(null); setPrompt(""); setError(""); }}><FolderPlus size={16}/> New project <span>⌘ K</span></button>
       <div className="side-label">YOUR PROJECTS {builds.length > 0 && <span>{builds.length}</span>}</div>
       <div className="project-list">{builds.length ? builds.map((item) => <button key={item.id} className={`project-link ${selected === item.id ? "chosen" : ""}`} onClick={() => { setSelected(item.id); setError(""); }}><span className="project-mini"><FileCode2 size={14}/></span><span className="project-name">{item.name}</span><span className="project-arrow">›</span></button>) : <p className="empty-list">Your builds will show up here.</p>}</div>
@@ -113,9 +151,36 @@ export default function Home() {
 
     <section className="workspace" id="home">
       <header className="topbar"><div className="breadcrumb"><PanelLeftClose size={17}/><span>Workspace</span><span className="slash">/</span><strong>{active?.name ?? "New project"}</strong></div><div className="top-actions"><span className="status-pill"><i/> All systems ready</span><button className="help-button" aria-label="Open GitHub" onClick={() => window.open("https://github.com", "_blank")}><Code2 size={17}/></button><button className="avatar tiny">B</button></div></header>
-      <div className="main-content">
-        {!active ? <div className="welcome"><div className="eyebrow"><span><Sparkles size={13}/></span> YOUR AI PRODUCT TEAM</div><h1>That idea of yours?<br/><span>Let’s build it.</span></h1><p className="intro">Describe what you have in mind. Your AI team will plan it, architect it, and write the code.</p>
-          <div className={`prompt-box ${generating ? "is-generating" : ""}`}><textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="A website that helps people…" rows={3} disabled={generating} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void generate(); }}/><div className="prompt-bottom"><div className="prompt-hint"><span className="sparkle-mini"><WandSparkles size={14}/></span> A little detail makes a big difference</div><button className="build-button" disabled={generating || prompt.trim().length < 8} onClick={() => void generate()}>{generating ? <><LoaderCircle className="spin" size={15}/> Building</> : <>Build it <ArrowRight size={15}/></>}</button></div></div>
+      <div className={`main-content ${!active ? "landing-content" : ""}`}>
+        {!active ? <div className="welcome">
+          <div className={`mascot-scene ${generating ? "working" : ""}`} role="img" aria-label={generating ? "Blue BuildBuddy robot is typing on a laptop" : "Blue BuildBuddy robot is sitting at a laptop"}>
+            <svg className="desk-mascot" viewBox="0 0 360 250" aria-hidden="true">
+              <ellipse cx="180" cy="222" rx="128" ry="13" fill="#dcecf9"/>
+              <path d="M91 175h178v42c0 7-6 12-12 12h-7v-49H110v49h-7c-7 0-12-5-12-12z" fill="#9bcbe9"/>
+              <rect x="61" y="166" width="238" height="15" rx="7.5" fill="#b8dcf2"/>
+              <path d="M136 136h88v41h-88z" fill="#93c4e3"/>
+              <path d="M116 130c5-19 19-29 64-29s59 10 64 29l-8 41h-112z" fill="#a9d8f4"/>
+              <g className="mascot-head">
+                <path d="M111 47c0-22 17-39 39-39h60c22 0 39 17 39 39v47c0 30-24 54-54 54h-30c-30 0-54-24-54-54z" fill="#bce5ff" stroke="#8fc9ec" strokeWidth="3"/>
+                <path d="M111 73H99c-8 0-14 7-14 15s6 15 14 15h14m138-30h12c8 0 14 7 14 15s-6 15-14 15h-12" fill="#bce5ff" stroke="#8fc9ec" strokeWidth="3" strokeLinecap="round"/>
+                <path d="M180 7V0m-7 0h14" stroke="#8fc9ec" strokeWidth="3" strokeLinecap="round"/>
+                <g className="mascot-eyes"><circle cx="157" cy="82" r="6" fill="#172b3d"/><circle cx="203" cy="82" r="6" fill="#172b3d"/><circle cx="159" cy="80" r="1.7" fill="#fff"/><circle cx="205" cy="80" r="1.7" fill="#fff"/></g>
+                <path d="M170 105q10 8 20 0" fill="none" stroke="#6d9fbd" strokeWidth="3" strokeLinecap="round"/>
+                <circle cx="139" cy="104" r="5" fill="#9bd3f2" opacity=".7"/><circle cx="221" cy="104" r="5" fill="#9bd3f2" opacity=".7"/>
+              </g>
+              <path d="M139 149q-19 10-25 25m107-25q19 10 25 25" fill="none" stroke="#8fc9ec" strokeWidth="12" strokeLinecap="round"/>
+              <g className="typing-hand"><circle cx="114" cy="172" r="8" fill="#bce5ff"/><circle cx="246" cy="172" r="8" fill="#bce5ff"/></g>
+              <rect x="133" y="145" width="94" height="67" rx="7" fill="#547f9b"/>
+              <rect x="139" y="151" width="82" height="54" rx="3" fill="#e8f6ff"/>
+              <rect x="147" y="160" width="66" height="37" rx="2" fill="#d5edfb"/>
+              <path d="M125 212h110l-9 7h-92z" fill="#6d9bb6"/>
+              <path className="laptop-cursor" d="M178 167l12 15-7 1 4 8-4 2-4-9-5 5z" fill="#4c91b9"/>
+              <path className="typing-keys" d="M145 215h70" stroke="#d8f1ff" strokeWidth="2" strokeDasharray="4 5"/>
+            </svg>
+            <span className="mascot-spark mascot-spark-one">✦</span><span className="mascot-spark mascot-spark-two">✧</span>
+          </div>
+          <div className="welcome-copy"><div className="eyebrow"><span><Sparkles size={13}/></span> YOUR AI PRODUCT TEAM</div><h1>What should we build<br/><span>for you today?</span></h1><p className="intro">Your idea in. A working website or game out.</p></div>
+          <div className={`prompt-box ${generating ? "is-generating" : ""}`}><div className="prompt-input-wrap">{!prompt && <span className="prompt-typewriter" aria-hidden="true">{demoPrompt}<i/></span>}<textarea aria-label="Describe the website or game to build" value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={2} disabled={generating} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void generate(); }}/></div><div className="prompt-bottom"><div className="prompt-hint"><span className="sparkle-mini"><WandSparkles size={14}/></span> Describe it in your own words</div><button className="build-button" aria-label={generating ? "Building your idea" : "Build it"} disabled={generating || prompt.trim().length < 8} onClick={() => void generate()}>{generating ? <><LoaderCircle className="spin" size={15}/> Building</> : <ArrowRight size={17}/>}</button></div></div>
           {error && <div className="error-box">{error}</div>}
           {generating ? <div className="progress"><div className="progress-track"><i style={{ width: `${(stage + 1) * 31}%` }}/></div><div className="steps">{["Making a plan", "Drawing the blueprint", "Writing your code"].map((name, i) => <div className={i <= stage ? "step on" : "step"} key={name}><span className="step-icon">{i < stage ? <Check size={12}/> : i === stage ? <LoaderCircle className="spin" size={12}/> : <span/>}</span>{name}</div>)}</div><p className="progress-note">Your team is putting the pieces together. This usually takes a minute or two.</p></div> : <div className="ideas"><div className="ideas-label">NEED A STARTING POINT?</div>{starters.map((idea, i) => <button className="idea" key={idea} onClick={() => { setPrompt(idea); void generate(idea); }}><span className="idea-symbol">{startersIcons[i]}</span>{idea}<ArrowRight size={13}/></button>)}</div>}
           <div className="agent-row"><div className="agent-stack"><span>✳</span><span>⌘</span><span>✧</span></div><span>Planner</span><i/><span>Architect</span><i/><span>Coder</span><span className="agent-note">A three-agent team, working together</span></div>
@@ -129,7 +194,7 @@ export default function Home() {
           <section className="feedback-card"><div className="feedback-icon"><Wrench size={16}/></div><div className="feedback-copy"><h2>What’s working? What needs a fix?</h2><p>Tell your AI team what you expected and what happened. It will update the affected files and refresh the preview.</p></div><textarea value={feedback} onChange={(event) => { setFeedback(event.target.value); setFixError(""); }} placeholder="Example: The PvP/AI buttons and difficulty menu look like default browser controls. Style them to match the dark arcade theme, and keep mode selection working." maxLength={3000} rows={3} disabled={fixing}/><div className="feedback-actions"><span>{feedback.length}/3000</span><button onClick={() => void applyFeedback()} disabled={fixing || feedback.trim().length < 8}>{fixing ? <><LoaderCircle className="spin" size={14}/> { ["Reviewing the bug", "Updating the code", "Checking the repair"][fixStage] }</> : <><Wrench size={14}/> Fix with AI</>}</button></div>{fixing && <div className="fix-progress" role="status">{["Reviewing what should happen and what went wrong", "Updating the affected project files", "Checking game controls, score, and restart behavior"].map((label, index) => <div className={index <= fixStage ? "fix-progress-step on" : "fix-progress-step"} key={label}><span>{index < fixStage ? "✓" : index === fixStage ? "◌" : "○"}</span>{label}</div>)}</div>}{fixError && <p className="feedback-error" role="alert">{fixError}</p>}{fixMessage && <p className="feedback-success" role="status">{fixMessage}</p>}</section>
         </div>}
       </div>
-      <footer className="footer"><span>Made for the things you haven’t built yet.</span><span>BuildBuddy <b>·</b> v0.1</span></footer>
+      <footer className={`footer ${!active ? "footer-landing" : ""}`}><span className="signature">{signatureText}<i/></span>{active && <span>AI-Software-builder <b>·</b> v0.1</span>}</footer>
     </section>
   </main>;
 }
