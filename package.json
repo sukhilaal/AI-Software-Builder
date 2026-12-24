@@ -1,7 +1,7 @@
 {
-  "name": "buildbuddy-ai",
+  "name": "ai-software-builder",
   "version": "1.0.0",
-  "description": "",
+  "description": "Turn plain-language ideas into working websites and browser games with AI Software Builder.",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -9,8 +9,8 @@
     "start": "next start",
     "lint": "tsc --noEmit"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": ["ai", "website-builder", "code-generation", "gemini", "nextjs"],
+  "author": "Om Aman Srivastava",
   "license": "ISC",
   "type": "module",
   "dependencies": {

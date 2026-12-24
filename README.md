@@ -1,43 +1,78 @@
-# BuildBuddy
+<div align="center">
 
-BuildBuddy is a small AI software team in a web app. Describe an idea and three agents plan it, design the implementation, and write a working starter app. This project is based on the planner → architect → coder workflow in the supplied transcript.
+# AI Software Builder
 
-## What it does
+Turn a plain-language idea into a working website or browser game.
 
-- Builds a structured app plan with a model, including features and a file list.
-- Turns that plan into ordered implementation tasks.
-- Writes up to 12 project files with coding agents and validates structured model responses.
-- Supports static multi-page websites with local HTML, CSS, JavaScript, and Markdown files.
-- Shows an isolated browser preview, including local page navigation, and the generated source files.
-- Accepts a report of what works and what does not, then has an architect and coder update the affected files and refresh the preview.
-- Saves up to ten projects in browser storage and downloads the full project as a ZIP.
-- Keeps the provider API key in server environment variables.
+<a href="https://buildbuddy-ai-kappa.vercel.app/"><img src="https://img.shields.io/badge/LIVE%20APP-Open%20AI%20Software%20Builder-1686c9?style=for-the-badge&logo=vercel&logoColor=white" alt="Open the live AI Software Builder app" /></a>
 
-The initial generator creates static HTML, CSS, and JavaScript websites. Projects are stored in the current browser; they are not uploaded to a database or GitHub. Download the ZIP to keep the complete generated website.
+<br />
 
-## Requirements
+<img src="https://img.shields.io/badge/Next.js-16-111111?style=for-the-badge&logo=next.js&logoColor=white" alt="Next.js 16" />
+<img src="https://img.shields.io/badge/React-19-149eca?style=for-the-badge&logo=react&logoColor=white" alt="React 19" />
+<img src="https://img.shields.io/badge/TypeScript-5.9-3178c6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 5.9" />
+<img src="https://img.shields.io/badge/CSS-Custom%20Responsive-1572b6?style=for-the-badge&logo=css3&logoColor=white" alt="Custom responsive CSS" />
+<img src="https://img.shields.io/badge/Gemini-AI%20API-4285f4?style=for-the-badge&logo=googlegemini&logoColor=white" alt="Google Gemini API" />
+<img src="https://img.shields.io/badge/Node.js-20%2B-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js 20 or newer" />
+<img src="https://img.shields.io/badge/Zod-Validation-3e67b1?style=for-the-badge" alt="Zod validation" />
+<img src="https://img.shields.io/badge/Vercel-Live%20deployment-000000?style=for-the-badge&logo=vercel&logoColor=white" alt="Deployed on Vercel" />
 
-- Node.js 20.9 or newer
-- A [Gemini API key](https://aistudio.google.com/app/apikey)
+</div>
+
+## Overview
+
+AI Software Builder is an AI-assisted app creation workspace. Describe a website or game, and a sequence of planner, architect, coder, and QA steps produces a small project that can be previewed, repaired with feedback, and downloaded.
+
+The app's public live site is **[buildbuddy-ai-kappa.vercel.app](https://buildbuddy-ai-kappa.vercel.app/)**.
+
+## Features
+
+- Generates static browser projects using HTML, CSS, JavaScript, and Markdown.
+- Plans the project, defines file-level tasks, writes files in dependency order, and reviews cross-file references.
+- Adds a final QA review and a repair pass for missing handlers, mismatched IDs/selectors, and browser-default controls.
+- Includes game-aware generation guidance for start controls, input, score, game-over, and restart behavior.
+- Previews generated files in a sandboxed iframe and supports local multi-page navigation.
+- Accepts feedback about broken or unstyled behavior, updates affected files, and refreshes the preview.
+- Keeps up to ten recent projects in browser storage and exports a project ZIP.
+- Provides a startup screen, animated code mark, typewriter prompt examples, and responsive light-blue interface.
+
+## How it works
+
+1. **Planner** turns the idea into a project description, feature list, and safe file list.
+2. **Architect** defines implementation tasks and cross-file HTML, CSS, and JavaScript contracts.
+3. **Coder** creates the files in dependency order so later files can use the actual earlier source.
+4. **QA reviewer** checks the files together and can request a targeted repair.
+5. **Feedback repair** diagnoses a reported issue, changes the affected files, then reviews the result.
+
+Generated project files are stored in the current browser. They are not uploaded to a database or automatically pushed to GitHub. Download the project ZIP to keep a copy.
 
 ## Run locally
 
+### Requirements
+
+- Node.js 20.9 or newer
+- A [Google AI Studio Gemini API key](https://aistudio.google.com/app/apikey)
+
+### Setup
+
 ```bash
+git clone https://github.com/sukhilaal/AI-Software-Builder.git
+cd AI-Software-Builder
 npm install
 ```
 
 Create `.env.local` in the project root:
 
 ```dotenv
-GEMINI_API_KEY=your_google_ai_studio_key_here
-# Optional second key, tried when the primary key/model fails or returns no text
-GEMINI_FALLBACK_API_KEY=your_backup_google_ai_studio_key_here
-# Primary model and automatic fallbacks for temporary capacity errors
+GEMINI_API_KEY=your_google_ai_studio_key
+# Optional backup key
+GEMINI_FALLBACK_API_KEY=your_backup_google_ai_studio_key
 GEMINI_MODEL=gemini-helium
+# Optional additional fallback model IDs, comma-separated
 GEMINI_FALLBACK_MODELS=gemini-3.1-flash-lite
 ```
 
-Then start the app:
+Start the development server:
 
 ```bash
 npm run dev
@@ -45,36 +80,50 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-## Deploy to Vercel
+## Environment variables
 
-1. Push this repository to GitHub.
-2. Import it into [Vercel](https://vercel.com/new).
-3. Add `GEMINI_API_KEY` in **Project Settings → Environment Variables**. Add `GEMINI_MODEL` only if you want to change the default.
-4. Deploy. The generation route allows up to 300 seconds because it calls the three agents in sequence.
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `GEMINI_API_KEY` | Yes | Primary Gemini API key. |
+| `GEMINI_FALLBACK_API_KEY` | No | Backup key tried after a provider/model failure. |
+| `GEMINI_MODEL` | No | Primary model; defaults to `gemini-helium`. |
+| `GEMINI_FALLBACK_MODELS` | No | Additional comma-separated model IDs. The app also has built-in Flash-Lite fallbacks. |
 
-Do not commit `.env.local` or put a provider key in browser code. `.env*` files are ignored by Git.
+Never commit `.env.local` or expose a Gemini key in client-side code. The repository ignores local `.env*` files other than the safe `.env.example` template.
+
+## Deploy
+
+The production app is already hosted at [https://buildbuddy-ai-kappa.vercel.app/](https://buildbuddy-ai-kappa.vercel.app/).
+
+To deploy your own copy:
+
+1. Import this GitHub repository into [Vercel](https://vercel.com/new).
+2. Add `GEMINI_API_KEY` in the Vercel project environment variables.
+3. Optionally add `GEMINI_FALLBACK_API_KEY`, `GEMINI_MODEL`, or `GEMINI_FALLBACK_MODELS`.
+4. Deploy the project.
 
 ## Project structure
 
 ```text
 app/
-  api/generate/route.ts  Planner, architect, and coder API
-  api/fix/route.ts       Feedback triage and targeted code repair API
-  globals.css            Basic responsive interface styles
-  layout.tsx             App metadata and root layout
-  page.tsx               Prompt, project history, preview, and download
+  api/
+    generate/route.ts  Planning, architecture, coding, and generation QA
+    fix/route.ts       Feedback diagnosis, code repair, and repair QA
+  globals.css          Landing screen, mascot, workspace, and responsive styles
+  layout.tsx           Root document and page metadata
+  page.tsx             Loading screen, prompt UI, project history, preview, and export
+.env.example           Safe environment variable template
 ```
 
-## Checks
+## Scripts
 
 ```bash
-npm run lint
-npm run build
+npm run dev     # Start the local development server
+npm run lint    # Run TypeScript checks
+npm run build   # Build the production app
+npm run start   # Start the production build locally
 ```
 
-## Next steps
+## Current scope
 
-- Add sign-in and durable project storage for multi-device use.
-- Add streaming agent events so each plan and file appears as it is generated.
-- Add editable files, project export as a ZIP, and a safer component-based preview.
-- Add provider configuration and usage budgets per workspace.
+Generated websites are static browser projects (HTML, CSS, and JavaScript). Project history is local to the browser; the app does not currently provide accounts, cloud project storage, or automatic repository publishing for generated projects.
