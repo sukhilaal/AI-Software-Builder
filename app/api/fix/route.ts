@@ -47,18 +47,20 @@ async function ask<T>(system: string, user: string, schema: z.ZodType<T>, apiKey
   });
   let response: Response | undefined;
   const configuredFallbacks = process.env.GEMINI_FALLBACK_MODELS?.split(",").map((item) => item.trim()).filter((item) => /^[a-zA-Z0-9._-]+$/.test(item));
-  const models = [...new Set([model, ...(configuredFallbacks?.length ? configuredFallbacks : ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"])])];
+  const models = [...new Set([model, ...(configuredFallbacks?.length ? configuredFallbacks.slice(0, 1) : ["gemini-3.1-flash-lite"])])];
   const combinations = models.flatMap((candidate) => apiKeys.map((apiKey, keyIndex) => ({ candidate, apiKey, id: `${candidate}:${keyIndex}` })));
   const attemptedCombinations: string[] = [];
+  let successfulCombinationId: string | undefined;
+  let successfulModel = model;
   for (const combination of combinations) {
     if (triedCombinations.includes(combination.id)) continue;
     const { candidate, apiKey } = combination;
     attemptedCombinations.push(combination.id);
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidate)}:generateContent`;
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt < 1; attempt++) {
       try {
-        response = await fetch(endpoint, { method: "POST", headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" }, body, signal: AbortSignal.timeout(120_000) });
-        if (response.ok) break;
+        response = await fetch(endpoint, { method: "POST", headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" }, body, signal: AbortSignal.timeout(10_000) });
+        if (response.ok) { successfulCombinationId = combination.id; successfulModel = candidate; break; }
         if (![429, 500, 503].includes(response.status)) {
           if ([401, 403, 404].includes(response.status)) break;
           throw new ProviderError(502, `Gemini returned ${response.status}. Please check the model settings and try again.`);
@@ -67,7 +69,6 @@ async function ask<T>(system: string, user: string, schema: z.ZodType<T>, apiKey
         if (error instanceof ProviderError) throw error;
         response = undefined;
       }
-      if (attempt < 1) await new Promise((resolve) => setTimeout(resolve, 900 * (attempt + 1)));
     }
     if (response?.ok) break;
   }
@@ -88,13 +89,13 @@ async function ask<T>(system: string, user: string, schema: z.ZodType<T>, apiKey
   let parsed: unknown;
   try { parsed = parseModelJson(content); }
   catch (error) {
-    if (formatAttempt === 0) return ask(`${system}\nReturn only one complete, valid JSON object matching the requested shape. Do not use markdown or explanatory text.`, user, schema, apiKeys, model, agent, 1);
+    if (formatAttempt === 0) return ask(`${system}\nReturn only one complete, valid JSON object matching the requested shape. Do not use markdown or explanatory text.`, user, schema, apiKeys, successfulModel, agent, 1, attemptedCombinations.filter((id) => id !== successfulCombinationId));
     throw error;
   }
   const validated = schema.safeParse(parsed);
   if (!validated.success) {
     console.error("Gemini feedback agent response validation failed", { agent, issues: validated.error.issues.map(({ path, code, message }) => ({ path, code, message })) });
-    if (formatAttempt === 0) return ask(`${system}\nYour prior response failed output validation. Return a complete valid JSON object with the exact requested fields and types.`, user, schema, apiKeys, model, agent, 1);
+    if (formatAttempt === 0) return ask(`${system}\nYour prior response failed output validation. Return a complete valid JSON object with the exact requested fields and types.`, user, schema, apiKeys, successfulModel, agent, 1, attemptedCombinations.filter((id) => id !== successfulCombinationId));
     throw new Error(`Gemini's ${agent} response did not match the expected format. Please try again.`);
   }
   return validated.data;
