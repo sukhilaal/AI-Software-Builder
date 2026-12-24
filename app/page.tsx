@@ -36,6 +36,8 @@ function createPreview(files: GeneratedFile[]) {
 }
 
 export default function Home() {
+  const [showLoadingScreen, setShowLoadingScreen] = useState(true);
+  const [loadingMark, setLoadingMark] = useState("<");
   const [prompt, setPrompt] = useState("");
   const [demoPrompt, setDemoPrompt] = useState("");
   const [builds, setBuilds] = useState<Build[]>([]);
@@ -52,6 +54,13 @@ export default function Home() {
   const active = builds.find((item) => item.id === selected) ?? null;
   const entry = active?.files.find((file) => file.path === "index.html")?.content ?? "";
   const preview = useMemo(() => active ? createPreview(active.files) : entry, [active, entry]);
+
+  useEffect(() => {
+    const slashTimer = setTimeout(() => setLoadingMark("</"), 360);
+    const dotTimer = setTimeout(() => setLoadingMark("</."), 760);
+    const closeTimer = setTimeout(() => setShowLoadingScreen(false), 2700);
+    return () => { clearTimeout(slashTimer); clearTimeout(dotTimer); clearTimeout(closeTimer); };
+  }, []);
 
   useEffect(() => {
     const examples = ["Build a to-do website for me", "Create a portfolio website for me", "Make a Flappy Bird game for me"];
@@ -84,6 +93,14 @@ export default function Home() {
       if (saved) { const items = JSON.parse(saved) as Build[]; setBuilds(items); }
     } catch { localStorage.removeItem("buildbuddy-builds"); }
   }, []);
+
+  if (showLoadingScreen) return <main className="loading-screen" aria-label="AI Software Builder is loading">
+    <div className="loading-lockup">
+      <div className={`loading-mark ${loadingMark === "</." ? "loading-mark-blink" : ""}`} aria-label="Loading">{loadingMark}</div>
+      <h1>AI Software Builder</h1>
+      <span className="signature loading-signature"><span>Made By Om Aman Srivastava</span><i/></span>
+    </div>
+  </main>;
 
   async function generate(value = prompt) {
     if (generating || value.trim().length < 8) return;
