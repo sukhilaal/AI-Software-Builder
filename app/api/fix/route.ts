@@ -47,8 +47,8 @@ async function ask<T>(system: string, user: string, schema: z.ZodType<T>, apiKey
     systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: user }] }],
   });
   let response: Response | undefined;
-  const configuredFallbacks = process.env.GEMINI_FALLBACK_MODELS?.split(",").map((item) => item.trim()).filter((item) => /^[a-zA-Z0-9._-]+$/.test(item));
-  const models = [...new Set([model, ...(configuredFallbacks?.length ? configuredFallbacks.slice(0, 1) : ["gemini-3.1-flash-lite"])])];
+  const configuredFallbacks = process.env.GEMINI_FALLBACK_MODELS?.split(",").map((item) => item.trim()).filter((item) => /^[a-zA-Z0-9._-]+$/.test(item)).slice(0, 2) ?? [];
+  const models = [...new Set([model, "gemini-3.5-flash-lite", ...configuredFallbacks, "gemini-3.1-flash-lite"])].slice(0, 4);
   const combinations = models.flatMap((candidate) => apiKeys.map((apiKey, keyIndex) => ({ candidate, apiKey, id: `${candidate}:${keyIndex}` })));
   const attemptedCombinations: string[] = [];
   let successfulCombinationId: string | undefined;
@@ -58,10 +58,15 @@ async function ask<T>(system: string, user: string, schema: z.ZodType<T>, apiKey
     const { candidate, apiKey } = combination;
     attemptedCombinations.push(combination.id);
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidate)}:generateContent`;
-    for (let attempt = 0; attempt < 1; attempt++) {
+    for (let attempt = 0; attempt < 2; attempt++) {
       try {
         response = await fetch(endpoint, { method: "POST", headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" }, body, signal: AbortSignal.timeout(10_000) });
         if (response.ok) { successfulCombinationId = combination.id; successfulModel = candidate; break; }
+        if ([500, 503].includes(response.status) && attempt === 0) {
+          console.warn("Gemini model returned a transient error; retrying once", { agent, model: candidate, status: response.status });
+          await new Promise((resolve) => setTimeout(resolve, response?.status === 503 ? 900 : 500));
+          continue;
+        }
         if (![429, 500, 503].includes(response.status)) {
           if ([401, 403, 404].includes(response.status)) break;
           throw new ProviderError(502, `Gemini returned ${response.status}. Please check the model settings and try again.`);
@@ -76,7 +81,7 @@ async function ask<T>(system: string, user: string, schema: z.ZodType<T>, apiKey
   if (!response?.ok) {
     if (!response) throw new ProviderError(503, "Gemini models could not be reached. Please try again shortly.");
     const detail = await response.text();
-    const message = [429, 500, 503].includes(response.status) ? "Gemini models are temporarily busy. BuildBuddy tried the primary model and its configured fallbacks; please try again shortly." : `Gemini returned ${response.status}: ${detail.slice(0, 200)}`;
+    const message = [429, 500, 503].includes(response.status) ? "Gemini is temporarily rate-limited or overloaded. BuildBuddy retried transient errors and tried its available Flash-Lite models; wait about 30 seconds, then try again." : `Gemini returned ${response.status}: ${detail.slice(0, 200)}`;
     throw new ProviderError([429, 500, 503].includes(response.status) ? 503 : 502, message);
   }
   const payload = await response.json();
