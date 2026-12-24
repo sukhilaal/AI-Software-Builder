@@ -4,7 +4,7 @@
 
 Turn a plain-language idea into a working website or browser game.
 
-<a href="https://buildbuddy-ai-kappa.vercel.app/"><img src="https://img.shields.io/badge/LIVE%20APP-Open%20AI%20Software%20Builder-1686c9?style=for-the-badge&logo=vercel&logoColor=white" alt="Open the live AI Software Builder app" /></a>
+<a href="https://ai-software-builder-om-aman.vercel.app/"><img src="https://img.shields.io/badge/LIVE%20APP-Open%20AI%20Software%20Builder-1686c9?style=for-the-badge&logo=vercel&logoColor=white" alt="Open the live AI Software Builder app" /></a>
 
 <br />
 
@@ -23,7 +23,7 @@ Turn a plain-language idea into a working website or browser game.
 
 AI Software Builder is an AI-assisted app creation workspace. Describe a website or game, and a sequence of planner, architect, coder, and QA steps produces a small project that can be previewed, repaired with feedback, and downloaded.
 
-The app's public live site is **[buildbuddy-ai-kappa.vercel.app](https://buildbuddy-ai-kappa.vercel.app/)**.
+The app's public live site is **[ai-software-builder-om-aman.vercel.app](https://ai-software-builder-om-aman.vercel.app/)**.
 
 ## Features
 
@@ -93,7 +93,7 @@ Never commit `.env.local` or expose a Gemini key in client-side code. The reposi
 
 ## Deploy
 
-The production app is already hosted at [https://buildbuddy-ai-kappa.vercel.app/](https://buildbuddy-ai-kappa.vercel.app/).
+The production app is already hosted at [https://ai-software-builder-om-aman.vercel.app/](https://ai-software-builder-om-aman.vercel.app/).
 
 To deploy your own copy:
 
