@@ -80,7 +80,7 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    const signature = "Made by Om Aman Srivastava";
+    const signature = "Made By Om Aman Srivastava";
     let index = 0;
     const timer = setInterval(() => {
       index += 1;
@@ -142,7 +142,7 @@ export default function Home() {
 
   return <main className="shell">
     <aside className="sidebar">
-      <a className="brand" href="#home"><span className="brand-mark"><Code2 size={19} strokeWidth={2.4}/></span><span>AI-Software-builder</span><span className="brand-tag">BETA</span></a>
+      <a className="brand" href="#home"><span className="brand-mark"><Code2 size={19} strokeWidth={2.4}/></span><span>AI Software Builder</span><span className="brand-tag">BETA</span></a>
       <button className="new-project" onClick={() => { setSelected(null); setPrompt(""); setError(""); }}><FolderPlus size={16}/> New project <span>⌘ K</span></button>
       <div className="side-label">YOUR PROJECTS {builds.length > 0 && <span>{builds.length}</span>}</div>
       <div className="project-list">{builds.length ? builds.map((item) => <button key={item.id} className={`project-link ${selected === item.id ? "chosen" : ""}`} onClick={() => { setSelected(item.id); setError(""); }}><span className="project-mini"><FileCode2 size={14}/></span><span className="project-name">{item.name}</span><span className="project-arrow">›</span></button>) : <p className="empty-list">Your builds will show up here.</p>}</div>
@@ -194,7 +194,7 @@ export default function Home() {
           <section className="feedback-card"><div className="feedback-icon"><Wrench size={16}/></div><div className="feedback-copy"><h2>What’s working? What needs a fix?</h2><p>Tell your AI team what you expected and what happened. It will update the affected files and refresh the preview.</p></div><textarea value={feedback} onChange={(event) => { setFeedback(event.target.value); setFixError(""); }} placeholder="Example: The PvP/AI buttons and difficulty menu look like default browser controls. Style them to match the dark arcade theme, and keep mode selection working." maxLength={3000} rows={3} disabled={fixing}/><div className="feedback-actions"><span>{feedback.length}/3000</span><button onClick={() => void applyFeedback()} disabled={fixing || feedback.trim().length < 8}>{fixing ? <><LoaderCircle className="spin" size={14}/> { ["Reviewing the bug", "Updating the code", "Checking the repair"][fixStage] }</> : <><Wrench size={14}/> Fix with AI</>}</button></div>{fixing && <div className="fix-progress" role="status">{["Reviewing what should happen and what went wrong", "Updating the affected project files", "Checking game controls, score, and restart behavior"].map((label, index) => <div className={index <= fixStage ? "fix-progress-step on" : "fix-progress-step"} key={label}><span>{index < fixStage ? "✓" : index === fixStage ? "◌" : "○"}</span>{label}</div>)}</div>}{fixError && <p className="feedback-error" role="alert">{fixError}</p>}{fixMessage && <p className="feedback-success" role="status">{fixMessage}</p>}</section>
         </div>}
       </div>
-      <footer className={`footer ${!active ? "footer-landing" : ""}`}><span className="signature">{signatureText}<i/></span>{active && <span>AI-Software-builder <b>·</b> v0.1</span>}</footer>
+      <footer className={`footer ${!active ? "footer-landing" : ""}`}><span className="signature">{signatureText}<i/></span>{active && <span>AI Software Builder <b>·</b> v0.1</span>}</footer>
     </section>
   </main>;
 }
