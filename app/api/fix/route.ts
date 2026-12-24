@@ -125,12 +125,12 @@ export async function POST(request: Request) {
         const file = data.files.find((item) => item.path === step.path)!;
         let result = await ask(
           "You are a careful debugging coder. Make a concrete source-code change that fixes the reported behavior in this existing file while preserving correct features and project style. Do not return the file unchanged and do not merely change explanatory text. For a game, wire visible start/restart controls to real state transitions, connect clicks or keyboard input to the game loop, update the score visibly, and initialize the board/canvas so play can begin. Return the complete updated file in JSON with exactly one string field named content. Do not use markdown fences or explanations. Do not access secrets, add unsafe behavior, or change other files.",
-          JSON.stringify({ projectName: data.projectName, originalRequest: data.projectPrompt, feedback: data.feedback, task: step.instructions, currentFile: file }), CodeSchema, apiKeys, model, `feedback coder:${step.path}`,
+          JSON.stringify({ projectName: data.projectName, originalRequest: data.projectPrompt, feedback: data.feedback, task: step.instructions, currentFile: file, relatedFiles: data.files.filter((item) => item.path !== file.path) }), CodeSchema, apiKeys, model, `feedback coder:${step.path}`,
         );
         if (result.content.trim() === file.content.trim()) {
           result = await ask(
             "The previous attempt made no source change. Diagnose the user's reported broken behavior and return a meaningfully changed complete file that fixes it in executable code. Do not change only comments or labels. Return JSON {content:string}.",
-            JSON.stringify({ projectName: data.projectName, originalRequest: data.projectPrompt, feedback: data.feedback, task: step.instructions, currentFile: file }), CodeSchema, apiKeys, model, `feedback coder retry:${step.path}`,
+            JSON.stringify({ projectName: data.projectName, originalRequest: data.projectPrompt, feedback: data.feedback, task: step.instructions, currentFile: file, relatedFiles: data.files.filter((item) => item.path !== file.path) }), CodeSchema, apiKeys, model, `feedback coder retry:${step.path}`,
           );
         }
         return { path: step.path, content: result.content };
@@ -146,20 +146,16 @@ export async function POST(request: Request) {
     for (let round = 0; !review.approved && round < 2; round++) {
       if (review.issues.some((issue) => !filePaths.includes(issue.path))) throw new Error("The QA reviewer referenced an unknown file. Please try the feedback again.");
       const reviewInput = data.files.map((file) => fixed.find((change) => change.path === file.path) ?? file);
-      for (let index = 0; index < review.issues.length; index += 3) {
-        const batch = await Promise.all(review.issues.slice(index, index + 3).map(async (issue) => {
-          const file = reviewInput.find((item) => item.path === issue.path)!;
-          const result = await ask(
-            "You are a debugging coder applying an exact QA finding to the provided existing file. Fix every issue stated in qaIssue and preserve working behavior. Resolve cross-file mismatches by matching the actual IDs, selectors, script references, and behavior across the supplied context. Remove duplicate implementations when the finding says logic conflicts. Make a real source change; do not return the current file unchanged. Return the complete updated file as JSON {content:string}.",
-            JSON.stringify({ originalRequest: data.projectPrompt, userFeedback: data.feedback, qaIssue: issue.instructions, relatedUpdatedFiles: reviewInput, currentFile: file }), CodeSchema, apiKeys, model, `QA repair coder:${round + 1}:${issue.path}`,
-          );
-          return { path: issue.path, content: result.content };
-        }));
-        for (const repair of batch) {
-          const indexInFixed = fixed.findIndex((file) => file.path === repair.path);
-          if (indexInFixed >= 0) fixed[indexInFixed] = repair;
-          else fixed.push(repair);
-        }
+      for (const issue of review.issues) {
+        const currentFiles = data.files.map((file) => fixed.find((change) => change.path === file.path) ?? file);
+        const file = currentFiles.find((item) => item.path === issue.path)!;
+        const result = await ask(
+          "You are a debugging coder applying a specific QA finding. Fix the reported mismatch coherently with every related file. Check the actual IDs, selectors, script references and behavior in the provided source before choosing which names to keep. The result must agree with the other current files. Preserve working behavior and make a real source change. Return the complete updated file as JSON {content:string}.",
+          JSON.stringify({ originalRequest: data.projectPrompt, userFeedback: data.feedback, qaIssue: issue.instructions, allCurrentFiles: currentFiles, currentFile: file }), CodeSchema, apiKeys, model, `QA repair coder:${round + 1}:${issue.path}`,
+        );
+        const indexInFixed = fixed.findIndex((change) => change.path === issue.path);
+        if (indexInFixed >= 0) fixed[indexInFixed] = { path: issue.path, content: result.content };
+        else fixed.push({ path: issue.path, content: result.content });
       }
       const repairedFiles = data.files.map((file) => fixed.find((change) => change.path === file.path) ?? file);
       review = await ask(reviewSystem, JSON.stringify({ projectName: data.projectName, originalRequest: data.projectPrompt, reportedFeedback: data.feedback, updatedFiles: repairedFiles }), ReviewSchema, apiKeys, model, `feedback QA review ${round + 2}`);

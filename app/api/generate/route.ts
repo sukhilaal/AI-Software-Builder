@@ -137,18 +137,11 @@ export async function POST(request: Request) {
     let review = await ask(reviewSystem, JSON.stringify({ userRequest: input.prompt, plan, files }), ReviewSchema, apiKeys, model, "final product QA");
     for (let round = 0; !review.approved && round < 2; round++) {
       if (review.issues.some((issue) => !planned.includes(issue.path))) throw new Error("The final quality review referenced an unknown project file. Please try again.");
-      const repaired: { path: string; content: string }[] = [];
-      for (let index = 0; index < review.issues.length; index += 3) {
-        const batch = await Promise.all(review.issues.slice(index, index + 3).map(async (issue) => {
-          const file = files.find((item) => item.path === issue.path)!;
-          const result = await ask("You are a product coder applying a specific final QA finding. Fix the actual issue in this complete file and preserve working features. Treat all reported cross-file findings as requirements; reconcile HTML IDs/classes, CSS selectors and JavaScript behavior across every file supplied. Do not merely describe the fix. Give every visible form control deliberate styling matching the app. Return the complete updated file as JSON {content:string}.", JSON.stringify({ userRequest: input.prompt, plan, qaIssues: review.issues, targetIssue: issue, allFiles: files, currentFile: file }), CodeSchema, apiKeys, model, `final QA repair:${round + 1}:${issue.path}`);
-          return { path: issue.path, content: result.content };
-        }));
-        repaired.push(...batch);
-      }
-      for (const repair of repaired) {
-        const index = files.findIndex((file) => file.path === repair.path);
-        if (index >= 0) files[index] = repair;
+      for (const issue of review.issues) {
+        const file = files.find((item) => item.path === issue.path)!;
+        const result = await ask("You are a product coder applying a specific final QA finding. Fix the actual issue in this complete file and preserve working features. Treat all reported cross-file findings as requirements; reconcile HTML IDs/classes, CSS selectors and JavaScript behavior across every file supplied. Do not merely describe the fix. Give every visible form control deliberate styling matching the app. Return the complete updated file as JSON {content:string}.", JSON.stringify({ userRequest: input.prompt, plan, qaIssues: review.issues, targetIssue: issue, allFiles: files, currentFile: file }), CodeSchema, apiKeys, model, `final QA repair:${round + 1}:${issue.path}`);
+        const currentIndex = files.findIndex((item) => item.path === issue.path);
+        if (currentIndex >= 0) files[currentIndex] = { path: issue.path, content: result.content };
       }
       review = await ask(reviewSystem, JSON.stringify({ userRequest: input.prompt, plan, files }), ReviewSchema, apiKeys, model, "final product QA after repair");
     }
