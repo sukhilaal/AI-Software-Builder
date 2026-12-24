@@ -38,7 +38,6 @@ function createPreview(files: GeneratedFile[]) {
 export default function Home() {
   const [prompt, setPrompt] = useState("");
   const [demoPrompt, setDemoPrompt] = useState("");
-  const [signatureText, setSignatureText] = useState("");
   const [builds, setBuilds] = useState<Build[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
@@ -77,17 +76,6 @@ export default function Home() {
     };
     timer = setTimeout(tick, 450);
     return () => clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
-    const signature = "Made By Om Aman Srivastava";
-    let index = 0;
-    const timer = setInterval(() => {
-      index += 1;
-      setSignatureText(signature.slice(0, index));
-      if (index >= signature.length) clearInterval(timer);
-    }, 64);
-    return () => clearInterval(timer);
   }, []);
 
   useEffect(() => {
@@ -194,7 +182,7 @@ export default function Home() {
           <section className="feedback-card"><div className="feedback-icon"><Wrench size={16}/></div><div className="feedback-copy"><h2>What’s working? What needs a fix?</h2><p>Tell your AI team what you expected and what happened. It will update the affected files and refresh the preview.</p></div><textarea value={feedback} onChange={(event) => { setFeedback(event.target.value); setFixError(""); }} placeholder="Example: The PvP/AI buttons and difficulty menu look like default browser controls. Style them to match the dark arcade theme, and keep mode selection working." maxLength={3000} rows={3} disabled={fixing}/><div className="feedback-actions"><span>{feedback.length}/3000</span><button onClick={() => void applyFeedback()} disabled={fixing || feedback.trim().length < 8}>{fixing ? <><LoaderCircle className="spin" size={14}/> { ["Reviewing the bug", "Updating the code", "Checking the repair"][fixStage] }</> : <><Wrench size={14}/> Fix with AI</>}</button></div>{fixing && <div className="fix-progress" role="status">{["Reviewing what should happen and what went wrong", "Updating the affected project files", "Checking game controls, score, and restart behavior"].map((label, index) => <div className={index <= fixStage ? "fix-progress-step on" : "fix-progress-step"} key={label}><span>{index < fixStage ? "✓" : index === fixStage ? "◌" : "○"}</span>{label}</div>)}</div>}{fixError && <p className="feedback-error" role="alert">{fixError}</p>}{fixMessage && <p className="feedback-success" role="status">{fixMessage}</p>}</section>
         </div>}
       </div>
-      <footer className={`footer ${!active ? "footer-landing" : ""}`}><span className="signature">{signatureText}<i/></span>{active && <span>AI Software Builder <b>·</b> v0.1</span>}</footer>
+      <footer className={`footer ${!active ? "footer-landing" : ""}`}><span className="signature"><span>Made By Om Aman Srivastava</span><i/></span>{active && <span>AI Software Builder <b>·</b> v0.1</span>}</footer>
     </section>
   </main>;
 }
