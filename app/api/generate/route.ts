@@ -123,9 +123,11 @@ export async function POST(request: Request) {
     const steps = architecture.steps.filter((step) => isSafeProjectFile(step.path));
     if (steps.length !== planned.length || new Set(steps.map((step) => step.path)).size !== steps.length || planned.some((path) => !steps.some((step) => step.path === path))) throw new Error("The architect returned an incomplete or unsafe task list. Please try again.");
     const files: { path: string; content: string }[] = [];
+    const gameRequest = /\b(game|flappy|bird|tic.?tac.?toe|snake|pong|platformer|arcade|gameplay)\b/i.test(`${input.prompt} ${plan.description} ${plan.features.join(" ")}`);
+    const gameQualityBar = gameRequest ? " This is a playable game: create the initial ready screen, start by a clearly labeled button and appropriate keyboard/pointer input, implement the actual update/render loop and collision/rules, visibly change score/state during play, show game over, and make restart reset every state value. Bind every visible control to working behavior; never leave a decorative button or an idle score-only screen." : "";
     for (let index = 0; index < steps.length; index += 3) {
       const batch = await Promise.all(steps.slice(index, index + 3).map(async (step) => {
-        const result = await ask("You are a careful coding agent. Write the complete source contents for exactly one file. Follow the task and product plan. Return one JSON object with a single string field named content. Do not add any other fields, markdown fences, or explanations. Make the app polished, responsive, accessible, and functional.", JSON.stringify({ plan, task: step }), CodeSchema, apiKeys, model, `coder:${step.path}`);
+        const result = await ask(`You are a careful coding agent. Write the complete source contents for exactly one file. Follow the task and product plan. Return one JSON object with a single string field named content. Do not add any other fields, markdown fences, or explanations. Make the app polished, responsive, accessible, and functional.${gameQualityBar}`, JSON.stringify({ plan, task: step }), CodeSchema, apiKeys, model, `coder:${step.path}`);
         return { path: step.path, content: result.content };
       }));
       files.push(...batch);

@@ -44,6 +44,7 @@ export default function Home() {
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [fixing, setFixing] = useState(false);
+  const [fixStage, setFixStage] = useState(0);
   const [fixError, setFixError] = useState("");
   const [fixMessage, setFixMessage] = useState("");
   const [tab, setTab] = useState<"preview" | "code">("preview");
@@ -77,18 +78,22 @@ export default function Home() {
 
   async function applyFeedback() {
     if (!active || fixing || feedback.trim().length < 8) return;
-    setFixing(true); setFixError(""); setFixMessage("");
+    setFixing(true); setFixStage(0); setFixError(""); setFixMessage("");
+    const timer = setInterval(() => setFixStage((stage) => Math.min(stage + 1, 2)), 6500);
     try {
       const response = await fetch("/api/fix", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ projectName: active.name, projectPrompt: active.prompt, files: active.files, feedback: feedback.trim() }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not apply that feedback.");
+      if (!Array.isArray(data.files) || data.files.length === 0) throw new Error("The AI did not return any updated project files. Please try again with more detail.");
       const changes = new Map<string, string>(data.files.map((file: GeneratedFile) => [file.path, file.content]));
+      const changedCount = active.files.filter((file) => changes.has(file.path) && changes.get(file.path) !== file.content).length;
+      if (!changedCount) throw new Error("The AI couldn't make a code change yet. Describe exactly what should happen and what currently happens.");
       const updated = { ...active, files: active.files.map((file) => changes.has(file.path) ? { ...file, content: changes.get(file.path)! } : file) };
       const next = builds.map((build) => build.id === active.id ? updated : build);
-      setBuilds(next); setFixMessage(`Updated ${data.files.length} file${data.files.length === 1 ? "" : "s"}. Review the preview, then send another note if needed.`); setFeedback("");
+      setBuilds(next); setFixMessage(`${data.qa?.passed === false ? "Applied a repair; the final code review still found an issue. " : "Verified the repair. "}Updated ${changedCount} file${changedCount === 1 ? "" : "s"}; the preview is refreshed.${data.qa?.issues?.[0] ? ` Review: ${data.qa.issues[0]}` : ""}`); setFeedback("");
       try { localStorage.setItem("buildbuddy-builds", JSON.stringify(next)); } catch { setFixMessage("Fix applied and preview refreshed. Browser storage is full, so this change won’t persist after refresh."); }
     } catch (err) { setFixError(err instanceof Error ? err.message : "Could not apply that feedback."); }
-    finally { setFixing(false); }
+    finally { clearInterval(timer); setFixing(false); }
   }
 
   function download() {
@@ -120,7 +125,7 @@ export default function Home() {
             {tab === "preview" ? <iframe className="preview-frame" title="Generated app preview" sandbox="allow-scripts" srcDoc={preview}/> : <div className="code-panel">{active.files.map((file) => <details key={file.path} open={file.path === "index.html"}><summary><FileCode2 size={14}/>{file.path}</summary><pre>{file.content}</pre></details>)}</div>}
           </div>
           <div className="feature-grid"><div className="feature-card"><div className="feature-title">Built for you <Sparkles size={14}/></div><ul>{active.features.map((feature) => <li key={feature}><Check size={13}/>{feature}</li>)}</ul></div><div className="feature-card files-card"><div className="feature-title">Project files <span>{active.files.length}</span></div>{active.files.map((file) => <div className="file-row" key={file.path}><FileCode2 size={14}/>{file.path}</div>)}</div></div>
-          <section className="feedback-card"><div className="feedback-icon"><Wrench size={16}/></div><div className="feedback-copy"><h2>What’s working? What needs a fix?</h2><p>Tell your AI team what you expected and what happened. It will update the affected files and refresh the preview.</p></div><textarea value={feedback} onChange={(event) => { setFeedback(event.target.value); setFixError(""); }} placeholder="Example: In the tic-tac-toe game, clicking a square doesn't show X or O. Fix the move display and make sure turns alternate." maxLength={3000} rows={3} disabled={fixing}/><div className="feedback-actions"><span>{feedback.length}/3000</span><button onClick={() => void applyFeedback()} disabled={fixing || feedback.trim().length < 8}>{fixing ? <><LoaderCircle className="spin" size={14}/> Applying fix</> : <><Wrench size={14}/> Fix with AI</>}</button></div>{fixError && <p className="feedback-error" role="alert">{fixError}</p>}{fixMessage && <p className="feedback-success" role="status">{fixMessage}</p>}</section>
+          <section className="feedback-card"><div className="feedback-icon"><Wrench size={16}/></div><div className="feedback-copy"><h2>What’s working? What needs a fix?</h2><p>Tell your AI team what you expected and what happened. It will update the affected files and refresh the preview.</p></div><textarea value={feedback} onChange={(event) => { setFeedback(event.target.value); setFixError(""); }} placeholder="Example: Flappy Bird only shows Restart and score 0. Start the game on click/Space, make the bird move and obstacles scroll, update the score, and make Restart reset the game." maxLength={3000} rows={3} disabled={fixing}/><div className="feedback-actions"><span>{feedback.length}/3000</span><button onClick={() => void applyFeedback()} disabled={fixing || feedback.trim().length < 8}>{fixing ? <><LoaderCircle className="spin" size={14}/> { ["Reviewing the bug", "Updating the code", "Checking the repair"][fixStage] }</> : <><Wrench size={14}/> Fix with AI</>}</button></div>{fixing && <div className="fix-progress" role="status">{["Reviewing what should happen and what went wrong", "Updating the affected project files", "Checking game controls, score, and restart behavior"].map((label, index) => <div className={index <= fixStage ? "fix-progress-step on" : "fix-progress-step"} key={label}><span>{index < fixStage ? "✓" : index === fixStage ? "◌" : "○"}</span>{label}</div>)}</div>}{fixError && <p className="feedback-error" role="alert">{fixError}</p>}{fixMessage && <p className="feedback-success" role="status">{fixMessage}</p>}</section>
         </div>}
       </div>
       <footer className="footer"><span>Made for the things you haven’t built yet.</span><span>BuildBuddy <b>·</b> v0.1</span></footer>
