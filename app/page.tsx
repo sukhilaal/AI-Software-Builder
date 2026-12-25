@@ -161,8 +161,8 @@ export default function Home() {
 
   return <main className="shell">
     <aside className="sidebar">
-      <a className="brand" href="#home"><span className="brand-mark"><Code2 size={19} strokeWidth={2.4}/></span><span>AI Software Builder</span><span className="brand-tag">BETA</span></a>
-      <button className="new-project" onClick={() => { setSelected(null); setPrompt(""); setError(""); }}><FolderPlus size={16}/> New project <span>⌘ K</span></button>
+      <a className="brand" href="#home"><span className="brand-mark"><Code2 size={19} strokeWidth={2.4}/></span><span>AI Software Builder</span></a>
+      <button className="new-project" onClick={() => { setSelected(null); setPrompt(""); setError(""); }}><FolderPlus size={16}/> New project</button>
       <div className="side-label">YOUR PROJECTS {builds.length > 0 && <span>{builds.length}</span>}</div>
       <div className="project-list">{builds.length ? builds.map((item) => <button key={item.id} className={`project-link ${selected === item.id ? "chosen" : ""}`} onClick={() => { setSelected(item.id); setError(""); }}><span className="project-mini"><FileCode2 size={14}/></span><span className="project-name">{item.name}</span><span className="project-arrow">›</span></button>) : <p className="empty-list">Your builds will show up here.</p>}</div>
       <div className="sidebar-bottom"><div className="avatar">B</div><div className="profile"><strong>My workspace</strong><span>Free plan</span></div><ChevronDown size={15} className="profile-chevron"/></div>
