@@ -33,7 +33,7 @@ The app's public live site is **[buildbuddy-ai-kappa.vercel.app](https://buildbu
 - Plans the project, defines file-level tasks, writes files in dependency order, and reviews cross-file references.
 - Adds a final QA review and a repair pass for missing handlers, mismatched IDs/selectors, and browser-default controls.
 - Includes game-aware generation guidance for start controls, input, score, game-over, and restart behavior.
-- Adds focused generation and QA criteria for playable Tic-Tac-Toe, task lists, personal portfolios, and interactive simulations.
+- Adds focused generation and QA criteria for playable mini-games and micro-apps such as Tic-Tac-Toe, task lists, portfolios, simulations, calculators, timers, notes, habit/expense trackers, and quizzes.
 - Previews generated files in a sandboxed iframe and supports local multi-page navigation.
 - Accepts feedback about broken or unstyled behavior, updates affected files, and refreshes the preview.
 - Keeps up to ten recent projects in browser storage and exports a project ZIP.
