@@ -4,7 +4,7 @@
 
 Turn a plain-language idea into a working website or browser game.
 
-<a href="https://ai-software-builder-om-aman.vercel.app/"><img src="https://img.shields.io/badge/LIVE%20APP-Open%20AI%20Software%20Builder-c51f33?style=for-the-badge&logo=vercel&logoColor=white" alt="Open the live AI Software Builder app" /></a>
+<a href="https://buildbuddy-ai-kappa.vercel.app/"><img src="https://img.shields.io/badge/LIVE%20APP-Open%20AI%20Software%20Builder-c51f33?style=for-the-badge&logo=vercel&logoColor=white" alt="Open the live AI Software Builder app" /></a>
 
 <br />
 
@@ -25,7 +25,7 @@ Turn a plain-language idea into a working website or browser game.
 
 AI Software Builder is an AI-assisted app creation workspace. Describe a website or game, and a sequence of planner, architect, coder, and QA steps produces a small project that can be previewed, repaired with feedback, and downloaded.
 
-The app's public live site is **[ai-software-builder-om-aman.vercel.app](https://ai-software-builder-om-aman.vercel.app/)**.
+The app's public live site is **[buildbuddy-ai-kappa.vercel.app](https://buildbuddy-ai-kappa.vercel.app/)**.
 
 ## Features
 
@@ -33,12 +33,13 @@ The app's public live site is **[ai-software-builder-om-aman.vercel.app](https:/
 - Plans the project, defines file-level tasks, writes files in dependency order, and reviews cross-file references.
 - Adds a final QA review and a repair pass for missing handlers, mismatched IDs/selectors, and browser-default controls.
 - Includes game-aware generation guidance for start controls, input, score, game-over, and restart behavior.
+- Adds focused generation and QA criteria for playable Tic-Tac-Toe, task lists, personal portfolios, and interactive simulations.
 - Previews generated files in a sandboxed iframe and supports local multi-page navigation.
 - Accepts feedback about broken or unstyled behavior, updates affected files, and refreshes the preview.
 - Keeps up to ten recent projects in browser storage and exports a project ZIP.
 - Provides a startup screen, animated code mark, typewriter prompt examples, and responsive light-blue interface.
 - Shows a live Three.js preview that changes from a web app to a portfolio or game as the prompt is typed, with GSAP scene transitions.
-- Uses a rounded, animated waveform for build progress, inspired by Samsung One UI 9's media seek bar.
+- Uses a flowing, animated sine-wave progress bar with a rounded endpoint.
 
 ## How it works
 
@@ -97,7 +98,7 @@ Never commit `.env.local` or expose a Gemini key in client-side code. The reposi
 
 ## Deploy
 
-The production app is already hosted at [https://ai-software-builder-om-aman.vercel.app/](https://ai-software-builder-om-aman.vercel.app/).
+The production app is already hosted at [https://buildbuddy-ai-kappa.vercel.app/](https://buildbuddy-ai-kappa.vercel.app/).
 
 To deploy your own copy:
 

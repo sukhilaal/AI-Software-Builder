@@ -7,8 +7,8 @@ import PromptStage from "./components/PromptStage";
 
 type GeneratedFile = { path: string; content: string };
 type Build = { id: string; name: string; prompt: string; createdAt: string; files: GeneratedFile[]; features: string[]; stack: string[]; qa?: { passed: boolean; issues: string[] } };
-const starters = ["A clean, minimal to-do list with filters", "A calculator with a soft, modern design", "A landing page for a neighborhood coffee shop"];
-const startersIcons = ["✓", "±", "✳"];
+const starters = ["A playable Tic-Tac-Toe game for two players", "A personal portfolio with selected projects", "A to-do app with filters and saved tasks", "An interactive physics simulation with controls"];
+const startersIcons = ["✕", "✧", "✓", "◉"];
 
 function inlineAssets(html: string, files: GeneratedFile[]) {
   let result = html;
