@@ -12,6 +12,8 @@ Turn a plain-language idea into a working website or browser game.
 <img src="https://img.shields.io/badge/React-19-149eca?style=for-the-badge&logo=react&logoColor=white" alt="React 19" />
 <img src="https://img.shields.io/badge/TypeScript-5.9-3178c6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 5.9" />
 <img src="https://img.shields.io/badge/CSS-Custom%20Responsive-1572b6?style=for-the-badge&logo=css3&logoColor=white" alt="Custom responsive CSS" />
+<img src="https://img.shields.io/badge/Three.js-0.188-111111?style=for-the-badge&logo=threedotjs&logoColor=white" alt="Three.js 0.188" />
+<img src="https://img.shields.io/badge/GSAP-3.15-88ce02?style=for-the-badge&logo=greensock&logoColor=111111" alt="GSAP 3.15" />
 <img src="https://img.shields.io/badge/Gemini-AI%20API-4285f4?style=for-the-badge&logo=googlegemini&logoColor=white" alt="Google Gemini API" />
 <img src="https://img.shields.io/badge/Node.js-20%2B-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js 20 or newer" />
 <img src="https://img.shields.io/badge/Zod-Validation-3e67b1?style=for-the-badge" alt="Zod validation" />
@@ -35,6 +37,7 @@ The app's public live site is **[ai-software-builder-om-aman.vercel.app](https:/
 - Accepts feedback about broken or unstyled behavior, updates affected files, and refreshes the preview.
 - Keeps up to ten recent projects in browser storage and exports a project ZIP.
 - Provides a startup screen, animated code mark, typewriter prompt examples, and responsive light-blue interface.
+- Shows a live Three.js preview that changes from a web app to a portfolio or game as the prompt is typed, with GSAP scene transitions.
 
 ## How it works
 
@@ -109,7 +112,9 @@ app/
   api/
     generate/route.ts  Planning, architecture, coding, and generation QA
     fix/route.ts       Feedback diagnosis, code repair, and repair QA
-  globals.css          Landing screen, mascot, workspace, and responsive styles
+  components/
+    PromptStage.tsx    Prompt-reactive Three.js scene with GSAP transitions
+  globals.css          Landing screen, 3D preview, workspace, and responsive styles
   layout.tsx           Root document and page metadata
   page.tsx             Loading screen, prompt UI, project history, preview, and export
 .env.example           Safe environment variable template

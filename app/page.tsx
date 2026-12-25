@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { strToU8, zipSync } from "fflate";
 import { ArrowDownToLine, ArrowRight, Check, ChevronDown, Code2, ExternalLink, FileCode2, FolderPlus, LoaderCircle, Monitor, PanelLeftClose, Sparkles, WandSparkles, Wrench } from "lucide-react";
+import PromptStage from "./components/PromptStage";
 
 type GeneratedFile = { path: string; content: string };
 type Build = { id: string; name: string; prompt: string; createdAt: string; files: GeneratedFile[]; features: string[]; stack: string[]; qa?: { passed: boolean; issues: string[] } };
@@ -158,32 +159,7 @@ export default function Home() {
       <header className="topbar"><div className="breadcrumb"><PanelLeftClose size={17}/><span>Workspace</span><span className="slash">/</span><strong>{active?.name ?? "New project"}</strong></div><div className="top-actions"><span className="status-pill"><i/> All systems ready</span><button className="help-button" aria-label="Open GitHub" onClick={() => window.open("https://github.com", "_blank")}><Code2 size={17}/></button><button className="avatar tiny">B</button></div></header>
       <div className={`main-content ${!active ? "landing-content" : ""}`}>
         {!active ? <div className="welcome">
-          <div className={`mascot-scene ${generating ? "working" : ""}`} role="img" aria-label={generating ? "Blue BuildBuddy robot is typing on a laptop" : "Blue BuildBuddy robot is sitting at a laptop"}>
-            <svg className="desk-mascot" viewBox="0 0 360 250" aria-hidden="true">
-              <ellipse cx="180" cy="222" rx="128" ry="13" fill="#dcecf9"/>
-              <path d="M91 175h178v42c0 7-6 12-12 12h-7v-49H110v49h-7c-7 0-12-5-12-12z" fill="#9bcbe9"/>
-              <rect x="61" y="166" width="238" height="15" rx="7.5" fill="#b8dcf2"/>
-              <path d="M136 136h88v41h-88z" fill="#93c4e3"/>
-              <path d="M116 130c5-19 19-29 64-29s59 10 64 29l-8 41h-112z" fill="#a9d8f4"/>
-              <g className="mascot-head">
-                <path d="M111 47c0-22 17-39 39-39h60c22 0 39 17 39 39v47c0 30-24 54-54 54h-30c-30 0-54-24-54-54z" fill="#bce5ff" stroke="#8fc9ec" strokeWidth="3"/>
-                <path d="M111 73H99c-8 0-14 7-14 15s6 15 14 15h14m138-30h12c8 0 14 7 14 15s-6 15-14 15h-12" fill="#bce5ff" stroke="#8fc9ec" strokeWidth="3" strokeLinecap="round"/>
-                <path d="M180 7V0m-7 0h14" stroke="#8fc9ec" strokeWidth="3" strokeLinecap="round"/>
-                <g className="mascot-eyes"><circle cx="157" cy="82" r="6" fill="#172b3d"/><circle cx="203" cy="82" r="6" fill="#172b3d"/><circle cx="159" cy="80" r="1.7" fill="#fff"/><circle cx="205" cy="80" r="1.7" fill="#fff"/></g>
-                <path d="M170 105q10 8 20 0" fill="none" stroke="#6d9fbd" strokeWidth="3" strokeLinecap="round"/>
-                <circle cx="139" cy="104" r="5" fill="#9bd3f2" opacity=".7"/><circle cx="221" cy="104" r="5" fill="#9bd3f2" opacity=".7"/>
-              </g>
-              <path d="M139 149q-19 10-25 25m107-25q19 10 25 25" fill="none" stroke="#8fc9ec" strokeWidth="12" strokeLinecap="round"/>
-              <g className="typing-hand"><circle cx="114" cy="172" r="8" fill="#bce5ff"/><circle cx="246" cy="172" r="8" fill="#bce5ff"/></g>
-              <rect x="133" y="145" width="94" height="67" rx="7" fill="#547f9b"/>
-              <rect x="139" y="151" width="82" height="54" rx="3" fill="#e8f6ff"/>
-              <rect x="147" y="160" width="66" height="37" rx="2" fill="#d5edfb"/>
-              <path d="M125 212h110l-9 7h-92z" fill="#6d9bb6"/>
-              <path className="laptop-cursor" d="M178 167l12 15-7 1 4 8-4 2-4-9-5 5z" fill="#4c91b9"/>
-              <path className="typing-keys" d="M145 215h70" stroke="#d8f1ff" strokeWidth="2" strokeDasharray="4 5"/>
-            </svg>
-            <span className="mascot-spark mascot-spark-one">✦</span><span className="mascot-spark mascot-spark-two">✧</span>
-          </div>
+          <PromptStage prompt={prompt || demoPrompt}/>
           <div className="welcome-copy"><div className="eyebrow"><span><Sparkles size={13}/></span> YOUR AI PRODUCT TEAM</div><h1>What should we build<br/><span>for you today?</span></h1><p className="intro">Your idea in. A working website or game out.</p></div>
           <div className={`prompt-box ${generating ? "is-generating" : ""}`}><div className="prompt-input-wrap">{!prompt && <span className="prompt-typewriter" aria-hidden="true">{demoPrompt}<i/></span>}<textarea aria-label="Describe the website or game to build" value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={2} disabled={generating} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void generate(); }}/></div><div className="prompt-bottom"><div className="prompt-hint"><span className="sparkle-mini"><WandSparkles size={14}/></span> Describe it in your own words</div><button className="build-button" aria-label={generating ? "Building your idea" : "Build it"} disabled={generating || prompt.trim().length < 8} onClick={() => void generate()}>{generating ? <><LoaderCircle className="spin" size={15}/> Building</> : <ArrowRight size={17}/>}</button></div></div>
           {error && <div className="error-box">{error}</div>}
