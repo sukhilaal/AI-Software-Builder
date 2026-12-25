@@ -4,7 +4,7 @@
 
 Turn a plain-language idea into a working website or browser game.
 
-<a href="https://ai-software-builder-om-aman.vercel.app/"><img src="https://img.shields.io/badge/LIVE%20APP-Open%20AI%20Software%20Builder-1686c9?style=for-the-badge&logo=vercel&logoColor=white" alt="Open the live AI Software Builder app" /></a>
+<a href="https://ai-software-builder-om-aman.vercel.app/"><img src="https://img.shields.io/badge/LIVE%20APP-Open%20AI%20Software%20Builder-c51f33?style=for-the-badge&logo=vercel&logoColor=white" alt="Open the live AI Software Builder app" /></a>
 
 <br />
 

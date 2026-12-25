@@ -54,21 +54,21 @@ export default function PromptStage({ prompt }: { prompt: string }) {
       camera.position.set(0, 0.05, 9.2);
       const stage = new THREE.Group();
       scene.add(stage);
-      scene.add(new THREE.HemisphereLight(0xf5fbff, 0xa6cbe1, 2.2));
+      scene.add(new THREE.HemisphereLight(0xffffff, 0xb9b9b9, 2.2));
       const keyLight = new THREE.DirectionalLight(0xffffff, 3.1);
       keyLight.position.set(-3, 5, 6);
       scene.add(keyLight);
-      const fillLight = new THREE.PointLight(0x83d1fa, 22, 12);
+      const fillLight = new THREE.PointLight(0xe3293e, 15, 12);
       fillLight.position.set(3, -1, 4);
       scene.add(fillLight);
 
       const mat = (color: number, roughness = 0.46, metalness = 0.04) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
-      const white = mat(0xffffff, 0.62);
-      const blue = mat(0x9ed9f6, 0.35, 0.05);
-      const sky = mat(0x5fb5e2, 0.3, 0.12);
-      const ink = mat(0x24475d, 0.42);
-      const lilac = mat(0xdcd8ff, 0.42);
-      const coral = mat(0xffc8b8, 0.4);
+      const white = mat(0xfafafa, 0.62);
+      const blue = mat(0xc51f33, 0.35, 0.05);
+      const sky = mat(0xe53245, 0.3, 0.12);
+      const ink = mat(0x181818, 0.42);
+      const lilac = mat(0xd9d9d9, 0.42);
+      const coral = mat(0xa8a8a8, 0.4);
       const roundedBox = geometryAddons.RoundedBoxGeometry;
       const root = new THREE.Group();
       stage.add(root);
@@ -84,15 +84,15 @@ export default function PromptStage({ prompt }: { prompt: string }) {
       // A floating browser shell gives every prompt a shared, recognizable 3D stage.
       const browser = new THREE.Group();
       root.add(browser);
-      rounded(browser, 4.5, 2.72, 0.16, mat(0x86bad7, 0.32, 0.12), 0, 0.12, 0, 0.16);
+      rounded(browser, 4.5, 2.72, 0.16, mat(0x292929, 0.32, 0.12), 0, 0.12, 0, 0.16);
       rounded(browser, 4.32, 2.54, 0.045, white, 0, 0.12, 0.1, 0.13);
-      rounded(browser, 4.25, 0.3, 0.035, mat(0xf4faff), 0, 1.22, 0.14, 0.08);
-      [0xffb8a8, 0xf5d18b, 0x91d9bb].forEach((color, index) => {
+      rounded(browser, 4.25, 0.3, 0.035, mat(0xf0f0f0), 0, 1.22, 0.14, 0.08);
+      [0xc51f33, 0xc9c9c9, 0x282828].forEach((color, index) => {
         const dot = new THREE.Mesh(new THREE.SphereGeometry(0.055, 20, 14), mat(color));
         dot.position.set(-1.84 + index * 0.17, 1.22, 0.18);
         browser.add(dot);
       });
-      rounded(browser, 1.6, 0.085, 0.035, blue, -0.72, 1.22, 0.18, 0.04);
+      rounded(browser, 1.6, 0.085, 0.035, mat(0xbdbdbd), -0.72, 1.22, 0.18, 0.04);
 
       const screens: Record<StageMode, THREE.Group> = {
         website: new THREE.Group(), portfolio: new THREE.Group(), game: new THREE.Group(), "tic-tac-toe": new THREE.Group(),
@@ -101,7 +101,7 @@ export default function PromptStage({ prompt }: { prompt: string }) {
 
       // Website/dashboard preview: a soft sidebar, title, cards, and task rows.
       const web = screens.website;
-      rounded(web, 0.64, 1.55, 0.04, mat(0xeaf6fd), -1.73, 0.38, 0.17, 0.06);
+      rounded(web, 0.64, 1.55, 0.04, mat(0xe8e8e8), -1.73, 0.38, 0.17, 0.06);
       rounded(web, 0.31, 0.31, 0.05, blue, -1.72, 0.88, 0.21, 0.1);
       for (let index = 0; index < 4; index += 1) line(web, -1.72, 0.45 - index * 0.26, 0.37 + (index % 2) * 0.12, mat(index === 0 ? 0x7cc7ed : 0xc6deec), 0.21, 0.055);
       line(web, -0.56, 0.9, 1.45, ink, 0.19, 0.12);
@@ -114,7 +114,7 @@ export default function PromptStage({ prompt }: { prompt: string }) {
       });
       for (let index = 0; index < 3; index += 1) {
         const y = -0.38 - index * 0.28;
-        rounded(web, 2.62, 0.19, 0.035, mat(0xf4faff), 0.34, y, 0.17, 0.05);
+        rounded(web, 2.62, 0.19, 0.035, mat(0xf0f0f0), 0.34, y, 0.17, 0.05);
         rounded(web, 0.12, 0.12, 0.04, index === 0 ? sky : mat(0xd6ebf6), -0.82, y, 0.21, 0.04);
         line(web, 0.07, y, 1.28 - index * 0.2, mat(0x91afc1), 0.21, 0.045);
       }
@@ -161,10 +161,10 @@ export default function PromptStage({ prompt }: { prompt: string }) {
 
       // Game preview: a playfield, paddle, and ball arranged at different depths.
       const game = screens.game;
-      rounded(game, 2.9, 1.67, 0.055, mat(0xe9f7ff), 0, 0, 0.18, 0.11);
+      rounded(game, 2.9, 1.67, 0.055, mat(0xf4f4f4), 0, 0, 0.18, 0.11);
       rounded(game, 2.62, 0.045, 0.045, blue, 0, -0.62, 0.24, 0.02);
       rounded(game, 0.6, 0.14, 0.07, sky, 0.6, -0.49, 0.31, 0.05);
-      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.13, 24, 18), mat(0xffa88d, 0.28));
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.13, 24, 18), mat(0x191919, 0.28));
       ball.position.set(-0.62, -0.1, 0.33);
       game.add(ball);
       for (let index = 0; index < 5; index += 1) {
@@ -175,19 +175,19 @@ export default function PromptStage({ prompt }: { prompt: string }) {
       // Light 3D props outside the browser frame add depth without cluttering the page.
       const props = new THREE.Group();
       root.add(props);
-      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 32, 24), mat(0xa9def7, 0.22, 0.08));
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 32, 24), mat(0xc51f33, 0.22, 0.08));
       orb.position.set(-2.75, 0.58, -0.08);
       props.add(orb);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.07, 16, 48), mat(0xc7c2ff, 0.25, 0.12));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.07, 16, 48), mat(0x222222, 0.25, 0.12));
       ring.position.set(2.65, -0.5, 0.12);
       ring.rotation.set(0.45, 0.3, -0.4);
       props.add(ring);
-      const shadow = new THREE.Mesh(new THREE.CircleGeometry(2.8, 48), new THREE.MeshBasicMaterial({ color: 0xb3d9ef, transparent: true, opacity: 0.18, depthWrite: false }));
+      const shadow = new THREE.Mesh(new THREE.CircleGeometry(2.8, 48), new THREE.MeshBasicMaterial({ color: 0x888888, transparent: true, opacity: 0.14, depthWrite: false }));
       shadow.scale.y = 0.19;
       shadow.position.set(0, -1.72, -0.6);
       root.add(shadow);
-      rounded(root, 4.3, 0.13, 1.35, mat(0xd2eafa, 0.28, 0.09), 0, -1.48, 0.1, 0.06);
-      rounded(root, 1.22, 0.045, 0.24, mat(0xb4d8ed), 0, -1.57, 0.83, 0.02);
+      rounded(root, 4.3, 0.13, 1.35, mat(0xc5c5c5, 0.28, 0.09), 0, -1.48, 0.1, 0.06);
+      rounded(root, 1.22, 0.045, 0.24, mat(0x969696), 0, -1.57, 0.83, 0.02);
 
       renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "low-power" });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
