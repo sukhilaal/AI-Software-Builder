@@ -129,7 +129,7 @@ export default function Home() {
       setBuilds(next); setSelected(build.id); setTab("preview");
       setFeedback(""); setFixError(""); setFixMessage("");
       try { localStorage.setItem("buildbuddy-builds", JSON.stringify(next)); } catch { setError("Built successfully. Browser storage is full, so this project won’t persist after refresh."); }
-    } catch (err) { setError(err instanceof Error ? err.message : "Something went wrong."); }
+    } catch (err) { setError(err instanceof TypeError ? "Couldn't reach the builder service. Check your connection and try again. Your prompt is still here." : err instanceof Error ? err.message : "Something went wrong."); }
     finally { clearInterval(timer); setGenerating(false); }
   }
 
