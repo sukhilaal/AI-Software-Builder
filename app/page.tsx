@@ -36,6 +36,19 @@ function createPreview(files: GeneratedFile[]) {
   return initial.replace(/<\/body>/i, `${navigation}</body>`);
 }
 
+function WaveProgress({ value, label }: { value: number; label: string }) {
+  const bars = Array.from({ length: 64 }, (_, index) => {
+    const envelope = 0.2 + Math.abs(Math.sin((index + 2) * 0.19)) * 0.8;
+    const detail = 0.25 + Math.abs(Math.sin(index * 1.47 + 0.4)) * 0.75;
+    const height = Math.round(5 + envelope * detail * 19);
+    const active = index < Math.round((value / 100) * 64);
+    return <i key={index} className={active ? "wave-bar active" : "wave-bar"} style={{ height: `${height}px`, animationDelay: `${-(index % 13) * 75}ms` }} />;
+  });
+  return <div className="wave-progress" role="progressbar" aria-label="Build progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} aria-valuetext={`${label}, ${value}%`}>
+    <div className="wave-progress-bars" aria-hidden="true">{bars}</div>
+  </div>;
+}
+
 export default function Home() {
   const [showLoadingScreen, setShowLoadingScreen] = useState(true);
   const [loadingMark, setLoadingMark] = useState("<");
@@ -163,7 +176,7 @@ export default function Home() {
           <div className="welcome-copy"><div className="eyebrow"><span><Sparkles size={13}/></span> YOUR AI PRODUCT TEAM</div><h1>What should we build<br/><span>for you today?</span></h1><p className="intro">Your idea in. A working website or game out.</p></div>
           <div className={`prompt-box ${generating ? "is-generating" : ""}`}><div className="prompt-input-wrap">{!prompt && <span className="prompt-typewriter" aria-hidden="true">{demoPrompt}<i/></span>}<textarea aria-label="Describe the website or game to build" value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={2} disabled={generating} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void generate(); }}/></div><div className="prompt-bottom"><div className="prompt-hint"><span className="sparkle-mini"><WandSparkles size={14}/></span> Describe it in your own words</div><button className="build-button" aria-label={generating ? "Building your idea" : "Build it"} disabled={generating || prompt.trim().length < 8} onClick={() => void generate()}>{generating ? <><LoaderCircle className="spin" size={15}/> Building</> : <ArrowRight size={17}/>}</button></div></div>
           {error && <div className="error-box">{error}</div>}
-          {generating ? <div className="progress"><div className="progress-track"><i style={{ width: `${(stage + 1) * 31}%` }}/></div><div className="steps">{["Making a plan", "Drawing the blueprint", "Writing your code"].map((name, i) => <div className={i <= stage ? "step on" : "step"} key={name}><span className="step-icon">{i < stage ? <Check size={12}/> : i === stage ? <LoaderCircle className="spin" size={12}/> : <span/>}</span>{name}</div>)}</div><p className="progress-note">Your team is putting the pieces together. This usually takes a minute or two.</p></div> : <div className="ideas"><div className="ideas-label">NEED A STARTING POINT?</div>{starters.map((idea, i) => <button className="idea" key={idea} onClick={() => { setPrompt(idea); void generate(idea); }}><span className="idea-symbol">{startersIcons[i]}</span>{idea}<ArrowRight size={13}/></button>)}</div>}
+          {generating ? <div className="progress"><WaveProgress value={stage === 2 ? 96 : (stage + 1) * 32} label={["Making a plan", "Drawing the blueprint", "Writing your code"][stage]}/><div className="steps">{["Making a plan", "Drawing the blueprint", "Writing your code"].map((name, i) => <div className={i <= stage ? "step on" : "step"} key={name}><span className="step-icon">{i < stage ? <Check size={12}/> : i === stage ? <LoaderCircle className="spin" size={12}/> : <span/>}</span>{name}</div>)}</div><p className="progress-note">Your team is putting the pieces together. This usually takes a minute or two.</p></div> : <div className="ideas"><div className="ideas-label">NEED A STARTING POINT?</div>{starters.map((idea, i) => <button className="idea" key={idea} onClick={() => { setPrompt(idea); void generate(idea); }}><span className="idea-symbol">{startersIcons[i]}</span>{idea}<ArrowRight size={13}/></button>)}</div>}
           <div className="agent-row"><div className="agent-stack"><span>✳</span><span>⌘</span><span>✧</span></div><span>Planner</span><i/><span>Architect</span><i/><span>Coder</span><span className="agent-note">A three-agent team, working together</span></div>
         </div> : <div className="build-view"><div className="build-heading"><div><div className="eyebrow"><span><Check size={12}/></span> PROJECT READY</div><h1>{active.name}</h1><p>{active.prompt}</p></div><button className="download-button" onClick={download}><ArrowDownToLine size={15}/> Download project</button></div>
           <div className="detail-pills">{active.stack.map((s) => <span key={s}>{s}</span>)}<span>{active.files.length} files</span></div>

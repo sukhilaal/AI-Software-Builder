@@ -38,6 +38,7 @@ The app's public live site is **[ai-software-builder-om-aman.vercel.app](https:/
 - Keeps up to ten recent projects in browser storage and exports a project ZIP.
 - Provides a startup screen, animated code mark, typewriter prompt examples, and responsive light-blue interface.
 - Shows a live Three.js preview that changes from a web app to a portfolio or game as the prompt is typed, with GSAP scene transitions.
+- Uses a rounded, animated waveform for build progress, inspired by Samsung One UI 9's media seek bar.
 
 ## How it works
 
