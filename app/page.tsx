@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { strToU8, zipSync } from "fflate";
-import { ArrowDownToLine, ArrowRight, Check, ChevronDown, Code2, ExternalLink, FileCode2, FolderPlus, LoaderCircle, Monitor, PanelLeftClose, PanelLeftOpen, Sparkles, WandSparkles, Wrench } from "lucide-react";
+import { ArrowDownToLine, ArrowRight, Check, ChevronDown, Code2, Download, ExternalLink, FileCode2, FolderPlus, LoaderCircle, Monitor, MoreVertical, PanelLeftClose, PanelLeftOpen, Sparkles, Trash2, WandSparkles, Wrench } from "lucide-react";
 import PromptStage from "./components/PromptStage";
 
 type GeneratedFile = { path: string; content: string };
@@ -57,6 +57,7 @@ export default function Home() {
   const [builds, setBuilds] = useState<Build[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [openProjectMenuId, setOpenProjectMenuId] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [stage, setStage] = useState(0);
   const [error, setError] = useState("");
@@ -75,6 +76,14 @@ export default function Home() {
     const dotTimer = setTimeout(() => setLoadingMark("</>"), 760);
     const closeTimer = setTimeout(() => setShowLoadingScreen(false), 2700);
     return () => { clearTimeout(slashTimer); clearTimeout(dotTimer); clearTimeout(closeTimer); };
+  }, []);
+
+  useEffect(() => {
+    const closeMenu = (event: PointerEvent) => {
+      if (!(event.target instanceof Element) || !event.target.closest("[data-project-menu]")) setOpenProjectMenuId(null);
+    };
+    document.addEventListener("pointerdown", closeMenu);
+    return () => document.removeEventListener("pointerdown", closeMenu);
   }, []);
 
   useEffect(() => {
@@ -154,10 +163,24 @@ export default function Home() {
     finally { clearInterval(timer); setFixing(false); }
   }
 
+  function downloadProject(project: Build) {
+    const archive = zipSync(Object.fromEntries(project.files.map((file) => [file.path, strToU8(file.content)])));
+    const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob([archive], { type: "application/zip" })); link.download = `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "buildbuddy-app"}.zip`; link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+
   function download() {
-    if (!active) return;
-    const archive = zipSync(Object.fromEntries(active.files.map((file) => [file.path, strToU8(file.content)])));
-    const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob([archive], { type: "application/zip" })); link.download = `${active.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "buildbuddy-app"}.zip`; link.click(); URL.revokeObjectURL(link.href);
+    if (active) downloadProject(active);
+  }
+
+  function deleteProject(project: Build) {
+    if (!window.confirm(`Delete “${project.name}” from your projects? This cannot be undone.`)) return;
+    const next = builds.filter((item) => item.id !== project.id);
+    setBuilds(next);
+    setOpenProjectMenuId(null);
+    if (selected === project.id) { setSelected(null); setSidebarOpen(true); }
+    try { localStorage.setItem("buildbuddy-builds", JSON.stringify(next)); }
+    catch { setError("The project was removed for this session, but browser storage could not be updated."); }
   }
 
   return <main className={`shell ${sidebarOpen ? "" : "sidebar-collapsed"}`}>
@@ -165,7 +188,11 @@ export default function Home() {
       <a className="brand" href="#home"><span className="brand-mark"><Code2 size={19} strokeWidth={2.4}/></span><span>AI Software Builder</span></a>
       <button className="new-project" onClick={() => { setSelected(null); setPrompt(""); setError(""); setSidebarOpen(true); }}><FolderPlus size={16}/> New project</button>
       <div className="side-label">YOUR PROJECTS {builds.length > 0 && <span>{builds.length}</span>}</div>
-      <div className="project-list">{builds.length ? builds.map((item) => <button key={item.id} className={`project-link ${selected === item.id ? "chosen" : ""}`} onClick={() => { setSelected(item.id); setError(""); setSidebarOpen(false); }}><span className="project-mini"><FileCode2 size={14}/></span><span className="project-name">{item.name}</span><span className="project-arrow">›</span></button>) : <p className="empty-list">Your builds will show up here.</p>}</div>
+      <div className="project-list">{builds.length ? builds.map((item) => <div className={`project-row ${selected === item.id ? "chosen" : ""}`} key={item.id} data-project-menu>
+        <button className={`project-link ${selected === item.id ? "chosen" : ""}`} onClick={() => { setSelected(item.id); setError(""); setSidebarOpen(false); setOpenProjectMenuId(null); }}><span className="project-mini"><FileCode2 size={14}/></span><span className="project-name">{item.name}</span></button>
+        <button className="project-menu-trigger" aria-label={`Project options for ${item.name}`} aria-haspopup="menu" aria-expanded={openProjectMenuId === item.id} onClick={() => setOpenProjectMenuId((id) => id === item.id ? null : item.id)}><MoreVertical size={16}/></button>
+        {openProjectMenuId === item.id && <div className="project-menu" role="menu"><button role="menuitem" onClick={() => { downloadProject(item); setOpenProjectMenuId(null); }}><Download size={14}/>Download ZIP</button><button className="delete-project-action" role="menuitem" onClick={() => deleteProject(item)}><Trash2 size={14}/>Delete project</button></div>}
+      </div>) : <p className="empty-list">Your builds will show up here.</p>}</div>
       <div className="sidebar-bottom"><div className="avatar">B</div><div className="profile"><strong>My workspace</strong><span>Free plan</span></div><ChevronDown size={15} className="profile-chevron"/></div>
     </aside>
 
