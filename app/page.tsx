@@ -37,15 +37,13 @@ function createPreview(files: GeneratedFile[]) {
 }
 
 function WaveProgress({ value, label }: { value: number; label: string }) {
-  const bars = Array.from({ length: 64 }, (_, index) => {
-    const envelope = 0.2 + Math.abs(Math.sin((index + 2) * 0.19)) * 0.8;
-    const detail = 0.25 + Math.abs(Math.sin(index * 1.47 + 0.4)) * 0.75;
-    const height = Math.round(5 + envelope * detail * 19);
-    const active = index < Math.round((value / 100) * 64);
-    return <i key={index} className={active ? "wave-bar active" : "wave-bar"} style={{ height: `${height}px`, animationDelay: `${-(index % 13) * 75}ms` }} />;
-  });
   return <div className="wave-progress" role="progressbar" aria-label="Build progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} aria-valuetext={`${label}, ${value}%`}>
-    <div className="wave-progress-bars" aria-hidden="true">{bars}</div>
+    <div className="wave-track" aria-hidden="true"><div className="wave-liquid" style={{ width: `${value}%` }}>
+      <svg className="wave-surface" viewBox="0 0 200 40" preserveAspectRatio="none" focusable="false">
+        <path className="wave-fill" d="M0 14 C16 5 34 5 50 14 S84 23 100 14 S134 5 150 14 S184 23 200 14 L200 40 L0 40 Z"/>
+        <path className="wave-glint" d="M0 14 C16 5 34 5 50 14 S84 23 100 14 S134 5 150 14 S184 23 200 14"/>
+      </svg>
+    </div></div>
   </div>;
 }
 
