@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { strToU8, zipSync } from "fflate";
-import { ArrowDownToLine, ArrowRight, Check, ChevronDown, Code2, ExternalLink, FileCode2, FolderPlus, LoaderCircle, Monitor, PanelLeftClose, Sparkles, WandSparkles, Wrench } from "lucide-react";
+import { ArrowDownToLine, ArrowRight, Check, ChevronDown, Code2, ExternalLink, FileCode2, FolderPlus, LoaderCircle, Monitor, PanelLeftClose, PanelLeftOpen, Sparkles, WandSparkles, Wrench } from "lucide-react";
 import PromptStage from "./components/PromptStage";
 
 type GeneratedFile = { path: string; content: string };
@@ -56,6 +56,7 @@ export default function Home() {
   const [demoPrompt, setDemoPrompt] = useState("");
   const [builds, setBuilds] = useState<Build[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [stage, setStage] = useState(0);
   const [error, setError] = useState("");
@@ -126,7 +127,7 @@ export default function Home() {
       if (!response.ok) throw new Error(data.error || "The build could not be completed.");
       const build: Build = { id: crypto.randomUUID(), name: data.plan.name, prompt: value.trim(), createdAt: new Date().toISOString(), files: data.files, features: data.plan.features, stack: data.plan.stack, qa: data.qa };
       const next = [build, ...builds].slice(0, 10);
-      setBuilds(next); setSelected(build.id); setTab("preview");
+      setBuilds(next); setSelected(build.id); setSidebarOpen(false); setTab("preview");
       setFeedback(""); setFixError(""); setFixMessage("");
       try { localStorage.setItem("buildbuddy-builds", JSON.stringify(next)); } catch { setError("Built successfully. Browser storage is full, so this project won’t persist after refresh."); }
     } catch (err) { setError(err instanceof TypeError ? "Couldn't reach the builder service. Check your connection and try again. Your prompt is still here." : err instanceof Error ? err.message : "Something went wrong."); }
@@ -159,17 +160,17 @@ export default function Home() {
     const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob([archive], { type: "application/zip" })); link.download = `${active.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "buildbuddy-app"}.zip`; link.click(); URL.revokeObjectURL(link.href);
   }
 
-  return <main className="shell">
-    <aside className="sidebar">
+  return <main className={`shell ${sidebarOpen ? "" : "sidebar-collapsed"}`}>
+    <aside className="sidebar" id="project-sidebar">
       <a className="brand" href="#home"><span className="brand-mark"><Code2 size={19} strokeWidth={2.4}/></span><span>AI Software Builder</span></a>
-      <button className="new-project" onClick={() => { setSelected(null); setPrompt(""); setError(""); }}><FolderPlus size={16}/> New project</button>
+      <button className="new-project" onClick={() => { setSelected(null); setPrompt(""); setError(""); setSidebarOpen(true); }}><FolderPlus size={16}/> New project</button>
       <div className="side-label">YOUR PROJECTS {builds.length > 0 && <span>{builds.length}</span>}</div>
-      <div className="project-list">{builds.length ? builds.map((item) => <button key={item.id} className={`project-link ${selected === item.id ? "chosen" : ""}`} onClick={() => { setSelected(item.id); setError(""); }}><span className="project-mini"><FileCode2 size={14}/></span><span className="project-name">{item.name}</span><span className="project-arrow">›</span></button>) : <p className="empty-list">Your builds will show up here.</p>}</div>
+      <div className="project-list">{builds.length ? builds.map((item) => <button key={item.id} className={`project-link ${selected === item.id ? "chosen" : ""}`} onClick={() => { setSelected(item.id); setError(""); setSidebarOpen(false); }}><span className="project-mini"><FileCode2 size={14}/></span><span className="project-name">{item.name}</span><span className="project-arrow">›</span></button>) : <p className="empty-list">Your builds will show up here.</p>}</div>
       <div className="sidebar-bottom"><div className="avatar">B</div><div className="profile"><strong>My workspace</strong><span>Free plan</span></div><ChevronDown size={15} className="profile-chevron"/></div>
     </aside>
 
     <section className="workspace" id="home">
-      <header className="topbar"><div className="breadcrumb"><PanelLeftClose size={17}/><span>Workspace</span><span className="slash">/</span><strong>{active?.name ?? "New project"}</strong></div><div className="top-actions"><span className="status-pill"><i/> All systems ready</span><button className="help-button" aria-label="Open GitHub" onClick={() => window.open("https://github.com", "_blank")}><Code2 size={17}/></button><button className="avatar tiny">B</button></div></header>
+      <header className="topbar"><div className="breadcrumb"><button className="panel-toggle" aria-controls="project-sidebar" aria-expanded={sidebarOpen} aria-label={sidebarOpen ? "Hide projects sidebar" : "Show projects sidebar"} title={sidebarOpen ? "Hide projects sidebar" : "Show projects sidebar"} onClick={() => setSidebarOpen((open) => !open)}>{sidebarOpen ? <PanelLeftClose size={17}/> : <PanelLeftOpen size={17}/>}</button><span>Workspace</span><span className="slash">/</span><strong>{active?.name ?? "New project"}</strong></div><div className="top-actions"><span className="status-pill"><i/> All systems ready</span><button className="help-button" aria-label="Open GitHub" onClick={() => window.open("https://github.com", "_blank")}><Code2 size={17}/></button><button className="avatar tiny">B</button></div></header>
       <div className={`main-content ${!active ? "landing-content" : ""}`}>
         {!active ? <div className="welcome">
           <PromptStage prompt={prompt || demoPrompt}/>
