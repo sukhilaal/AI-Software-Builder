@@ -204,7 +204,7 @@ export default function PromptStage({ prompt, typing = false, pressedKey = "", p
       // A compact keyboard becomes the focus as the visitor starts typing.
       const keyboard = new THREE.Group();
       root.add(keyboard);
-      rounded(keyboard, 2.98, 0.03, 1.06, mat(0x747474, 0.46), 0, -1.397, 0.1, 0.04);
+      rounded(keyboard, 4.08, 0.03, 1.5, mat(0x747474, 0.46), 0, -1.397, -0.02, 0.04);
       const keycaps = new Map<string, { mesh: THREE.Mesh; material: THREE.MeshStandardMaterial; y: number }>();
       const addKey = (label: string, x: number, z: number, width = 0.23) => {
         const material = mat(0xf5f5f5, 0.32);
@@ -229,15 +229,27 @@ export default function PromptStage({ prompt, typing = false, pressedKey = "", p
         }
         keycaps.set(label, { mesh, material, y: mesh.position.y });
       };
-      ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"].forEach((row, rowIndex) => {
+      // Include the function and number rows so the overhead shot shows a full laptop keyboard.
+      ["1234567890-=", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"].forEach((row, rowIndex) => {
         const step = rowIndex === 2 ? 0.31 : 0.285;
-        const z = [-0.23, -0.05, 0.13][rowIndex];
-        const offset = [0, 0.08, 0.18][rowIndex];
+        const z = [-0.41, -0.23, -0.05, 0.13][rowIndex];
+        const offset = [0, 0, 0.08, 0.18][rowIndex];
         [...row].forEach((label, index) => addKey(label, (index - (row.length - 1) / 2) * step + offset, z));
       });
-      addKey("BACKSPACE", 1.28, -0.43, 0.38);
+      ["ESC", ...Array.from({ length: 12 }, (_, index) => `F${index + 1}`)].forEach((label, index) => addKey(label, (index - 6) * 0.3, -0.62, 0.23));
+      addKey("BACKSPACE", 1.78, -0.41, 0.38);
+      addKey("TAB", -1.68, -0.23, 0.36);
+      addKey("[", 1.56, -0.23, 0.22);
+      addKey("]", 1.8, -0.23, 0.22);
+      addKey("CAPS", -1.72, -0.05, 0.42);
+      addKey(";", 1.48, -0.05, 0.22);
+      addKey("'", 1.72, -0.05, 0.22);
+      addKey(",", 0.82, 0.13, 0.22);
+      addKey(".", 1.06, 0.13, 0.22);
+      addKey("/", 1.3, 0.13, 0.22);
+      addKey("SHIFT", -1.48, 0.13, 0.74);
+      addKey("SHIFT", 1.78, 0.13, 0.66);
       addKey("ENTER", 1.3, 0.31, 0.34);
-      addKey("SHIFT", -1.28, 0.13, 0.42);
       addKey("CONTROL", -1.23, 0.34, 0.34);
       addKey("ALT", -0.82, 0.34, 0.3);
       addKey("SPACE", 0, 0.34, 0.88);
@@ -291,6 +303,7 @@ export default function PromptStage({ prompt, typing = false, pressedKey = "", p
           // Move over the keyboard and look almost straight down so its key layout reads clearly.
           gsap.to(camera.position, { x: 0, y: isTyping ? 5.6 : 0.05, z: isTyping ? 1.9 : 9.2, duration, ease: "power3.inOut", onUpdate: () => camera.lookAt(cameraTarget) }),
           gsap.to(cameraTarget, { x: 0, y: isTyping ? -1.39 : 0, z: isTyping ? 0.1 : 0, duration, ease: "power3.inOut", onUpdate: () => camera.lookAt(cameraTarget) }),
+          gsap.to(camera, { fov: isTyping ? 43 : 34, duration, ease: "power3.inOut", onUpdate: () => { camera.updateProjectionMatrix(); camera.lookAt(cameraTarget); } }),
         ];
       };
       pressKeyRef.current = (pressed) => {
