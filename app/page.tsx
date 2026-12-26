@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { strToU8, zipSync } from "fflate";
-import { ArrowDownToLine, ArrowRight, Check, ChevronDown, Code2, Download, ExternalLink, FileCode2, FolderPlus, LoaderCircle, Monitor, MoreVertical, PanelLeftClose, PanelLeftOpen, Sparkles, Trash2, WandSparkles, Wrench } from "lucide-react";
+import { ArrowDownToLine, ArrowRight, Check, ChevronDown, Code2, Download, ExternalLink, FileCode2, FolderPlus, LoaderCircle, Monitor, MoreVertical, PanelLeftClose, PanelLeftOpen, RotateCcw, Sparkles, Trash2, WandSparkles, Wrench } from "lucide-react";
 import PromptStage from "./components/PromptStage";
 
 type GeneratedFile = { path: string; content: string };
-type Build = { id: string; name: string; prompt: string; createdAt: string; files: GeneratedFile[]; features: string[]; stack: string[]; qa?: { passed: boolean; issues: string[] } };
+type ProjectVersion = { savedAt: string; files: GeneratedFile[]; features: string[]; stack: string[]; qa?: { passed: boolean; issues: string[] } };
+type Build = { id: string; name: string; prompt: string; createdAt: string; files: GeneratedFile[]; features: string[]; stack: string[]; qa?: { passed: boolean; issues: string[] }; versions?: ProjectVersion[] };
 const starters = ["A playable Tic-Tac-Toe game for two players", "A personal portfolio with selected projects", "A to-do app with filters and saved tasks", "An interactive physics simulation with controls"];
 const startersIcons = ["✕", "✧", "✓", "◉"];
 
@@ -52,6 +53,8 @@ export default function Home() {
   const [loadingMark, setLoadingMark] = useState("<");
   const [prompt, setPrompt] = useState("");
   const [demoPrompt, setDemoPrompt] = useState("");
+  const [keyPress, setKeyPress] = useState({ key: "", id: 0 });
+  const promptKeyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [builds, setBuilds] = useState<Build[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -116,6 +119,15 @@ export default function Home() {
     } catch { localStorage.removeItem("buildbuddy-builds"); }
   }, []);
 
+  useEffect(() => () => { if (promptKeyTimer.current) clearTimeout(promptKeyTimer.current); }, []);
+
+  function handlePromptKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) void generate();
+    setKeyPress((previous) => ({ key: event.key, id: previous.id + 1 }));
+    if (promptKeyTimer.current) clearTimeout(promptKeyTimer.current);
+    promptKeyTimer.current = setTimeout(() => setKeyPress((previous) => ({ ...previous, key: "" })), 145);
+  }
+
   if (showLoadingScreen) return <main className="loading-screen" aria-label="AI Software Builder is loading">
     <div className="loading-lockup">
       <div className={`loading-mark ${loadingMark === "</>" ? "loading-mark-blink" : ""}`} aria-label="Loading">{loadingMark}</div>
@@ -132,7 +144,7 @@ export default function Home() {
       const response = await fetch("/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: value.trim() }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "The build could not be completed.");
-      const build: Build = { id: crypto.randomUUID(), name: data.plan.name, prompt: value.trim(), createdAt: new Date().toISOString(), files: data.files, features: data.plan.features, stack: data.plan.stack, qa: data.qa };
+      const build: Build = { id: crypto.randomUUID(), name: data.plan.name, prompt: value.trim(), createdAt: new Date().toISOString(), files: data.files, features: data.plan.features, stack: data.plan.stack, qa: data.qa, versions: [] };
       const next = [build, ...builds].slice(0, 10);
       setBuilds(next); setSelected(build.id); setSidebarOpen(false); setTab("preview");
       setFeedback(""); setFixError(""); setFixMessage("");
@@ -143,6 +155,11 @@ export default function Home() {
 
   async function applyFeedback() {
     if (!active || fixing || feedback.trim().length < 8) return;
+    if (/\b(?:revert|rollback|undo|restore)\b|previous version|last version|old version|purane version|pichle version|pehle wala version|wapis/i.test(feedback.trim())) {
+      setFixError("");
+      revertPreviousVersion();
+      return;
+    }
     setFixing(true); setFixStage(0); setFixError(""); setFixMessage("");
     const timer = setInterval(() => setFixStage((stage) => Math.min(stage + 1, 2)), 6500);
     try {
@@ -153,12 +170,28 @@ export default function Home() {
       const changes = new Map<string, string>(data.files.map((file: GeneratedFile) => [file.path, file.content]));
       const changedCount = active.files.filter((file) => changes.has(file.path) && changes.get(file.path) !== file.content).length;
       if (!changedCount) throw new Error("The AI couldn't make a code change yet. Describe exactly what should happen and what currently happens.");
-      const updated = { ...active, files: active.files.map((file) => changes.has(file.path) ? { ...file, content: changes.get(file.path)! } : file), qa: data.qa ?? active.qa };
+      const previousVersion: ProjectVersion = { savedAt: new Date().toISOString(), files: active.files, features: active.features, stack: active.stack, qa: active.qa };
+      const versions = [...(active.versions ?? []), previousVersion].slice(-10);
+      const updated = { ...active, files: active.files.map((file) => changes.has(file.path) ? { ...file, content: changes.get(file.path)! } : file), qa: data.qa ?? active.qa, versions };
       const next = builds.map((build) => build.id === active.id ? updated : build);
       setBuilds(next); setFixMessage(`${data.qa?.passed === false ? "Applied a repair; the final code review still found an issue. " : "Verified the repair. "}Updated ${changedCount} file${changedCount === 1 ? "" : "s"}; the preview is refreshed.${data.qa?.issues?.[0] ? ` Review: ${data.qa.issues[0]}` : ""}`); setFeedback("");
       try { localStorage.setItem("buildbuddy-builds", JSON.stringify(next)); } catch { setFixMessage("Fix applied and preview refreshed. Browser storage is full, so this change won’t persist after refresh."); }
     } catch (err) { setFixError(err instanceof Error ? err.message : "Could not apply that feedback."); }
     finally { clearInterval(timer); setFixing(false); }
+  }
+
+  function revertPreviousVersion() {
+    if (!active) return;
+    const previous = active.versions?.at(-1);
+    if (!previous) {
+      setFixError("There isn't a previous version to restore yet. Make a change first, then you can revert it here.");
+      return;
+    }
+    const updated: Build = { ...active, files: previous.files, features: previous.features, stack: previous.stack, qa: previous.qa, versions: active.versions!.slice(0, -1) };
+    const next = builds.map((build) => build.id === active.id ? updated : build);
+    setBuilds(next); setFeedback(""); setFixError(""); setFixMessage(`Restored the previous version from ${new Date(previous.savedAt).toLocaleString()}. Preview refreshed.`);
+    try { localStorage.setItem("buildbuddy-builds", JSON.stringify(next)); }
+    catch { setFixMessage("Restored the previous version for this session, but browser storage could not be updated."); }
   }
 
   function downloadProject(project: Build) {
@@ -198,9 +231,9 @@ export default function Home() {
       <header className="topbar"><div className="breadcrumb"><button className="panel-toggle" aria-controls="project-sidebar" aria-expanded={sidebarOpen} aria-label={sidebarOpen ? "Hide projects sidebar" : "Show projects sidebar"} title={sidebarOpen ? "Hide projects sidebar" : "Show projects sidebar"} onClick={() => setSidebarOpen((open) => !open)}>{sidebarOpen ? <PanelLeftClose size={17}/> : <PanelLeftOpen size={17}/>}</button><span>Workspace</span><span className="slash">/</span><strong>{active?.name ?? "New project"}</strong></div><div className="top-actions"><span className="status-pill"><i/> All systems ready</span><button className="help-button" aria-label="Open GitHub" onClick={() => window.open("https://github.com", "_blank")}><Code2 size={17}/></button><button className="avatar tiny">B</button></div></header>
       <div className={`main-content ${!active ? "landing-content" : ""}`}>
         {!active ? <div className="welcome">
-          <PromptStage prompt={prompt || demoPrompt}/>
+          <PromptStage prompt={prompt || demoPrompt} typing={prompt.trim().length > 0} pressedKey={keyPress.key} pressId={keyPress.id}/>
           <div className="welcome-copy"><div className="eyebrow"><span><Sparkles size={13}/></span> YOUR AI PRODUCT TEAM</div><h1>What should we build<br/><span>for you today?</span></h1><p className="intro">Your idea in. A working website or game out.</p></div>
-          <div className={`prompt-box ${generating ? "is-generating" : ""}`}><div className="prompt-input-wrap">{!prompt && <span className="prompt-typewriter" aria-hidden="true">{demoPrompt}<i/></span>}<textarea aria-label="Describe the website or game to build" value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={2} disabled={generating} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void generate(); }}/></div><div className="prompt-bottom"><div className="prompt-hint"><span className="sparkle-mini"><WandSparkles size={14}/></span> Describe it in your own words</div><button className="build-button" aria-label={generating ? "Building your idea" : "Build it"} disabled={generating || prompt.trim().length < 8} onClick={() => void generate()}>{generating ? <><LoaderCircle className="spin" size={15}/> Building</> : <ArrowRight size={17}/>}</button></div></div>
+          <div className={`prompt-box ${generating ? "is-generating" : ""}`}><div className="prompt-input-wrap">{!prompt && <span className="prompt-typewriter" aria-hidden="true">{demoPrompt}<i/></span>}<textarea aria-label="Describe the website or game to build" value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={2} disabled={generating} onKeyDown={handlePromptKeyDown}/></div><div className="prompt-bottom"><div className="prompt-hint"><span className="sparkle-mini"><WandSparkles size={14}/></span> Describe it in your own words</div><button className="build-button" aria-label={generating ? "Building your idea" : "Build it"} disabled={generating || prompt.trim().length < 8} onClick={() => void generate()}>{generating ? <><LoaderCircle className="spin" size={15}/> Building</> : <ArrowRight size={17}/>}</button></div></div>
           {error && <div className="error-box">{error}</div>}
           {generating ? <div className="progress"><WaveProgress value={stage === 2 ? 96 : (stage + 1) * 32} label={["Making a plan", "Drawing the blueprint", "Writing your code"][stage]}/><div className="steps">{["Making a plan", "Drawing the blueprint", "Writing your code"].map((name, i) => <div className={i <= stage ? "step on" : "step"} key={name}><span className="step-icon">{i < stage ? <Check size={12}/> : i === stage ? <LoaderCircle className="spin" size={12}/> : <span/>}</span>{name}</div>)}</div><p className="progress-note">Your team is putting the pieces together. This usually takes a minute or two.</p></div> : <div className="ideas"><div className="ideas-label">NEED A STARTING POINT?</div>{starters.map((idea, i) => <button className="idea" key={idea} onClick={() => { setPrompt(idea); void generate(idea); }}><span className="idea-symbol">{startersIcons[i]}</span>{idea}<ArrowRight size={13}/></button>)}</div>}
           <div className="agent-row"><div className="agent-stack"><span>✳</span><span>⌘</span><span>✧</span></div><span>Planner</span><i/><span>Architect</span><i/><span>Coder</span><span className="agent-note">A three-agent team, working together</span></div>
@@ -211,7 +244,7 @@ export default function Home() {
             {tab === "preview" ? <iframe className="preview-frame" title="Generated app preview" sandbox="allow-scripts" srcDoc={preview}/> : <div className="code-panel">{active.files.map((file) => <details key={file.path} open={file.path === "index.html"}><summary><FileCode2 size={14}/>{file.path}</summary><pre>{file.content}</pre></details>)}</div>}
           </div>
           <div className="feature-grid"><div className="feature-card"><div className="feature-title">Built for you <Sparkles size={14}/></div><ul>{active.features.map((feature) => <li key={feature}><Check size={13}/>{feature}</li>)}</ul></div><div className="feature-card files-card"><div className="feature-title">Project files <span>{active.files.length}</span></div>{active.files.map((file) => <div className="file-row" key={file.path}><FileCode2 size={14}/>{file.path}</div>)}</div></div>
-          <section className="feedback-card"><div className="feedback-icon"><Wrench size={16}/></div><div className="feedback-copy"><h2>What’s working? What needs a fix?</h2><p>Tell your AI team what you expected and what happened. It will update the affected files and refresh the preview.</p></div><textarea value={feedback} onChange={(event) => { setFeedback(event.target.value); setFixError(""); }} placeholder="Example: The PvP/AI buttons and difficulty menu look like default browser controls. Style them to match the dark arcade theme, and keep mode selection working." maxLength={3000} rows={3} disabled={fixing}/><div className="feedback-actions"><span>{feedback.length}/3000</span><button onClick={() => void applyFeedback()} disabled={fixing || feedback.trim().length < 8}>{fixing ? <><LoaderCircle className="spin" size={14}/> { ["Reviewing the bug", "Updating the code", "Checking the repair"][fixStage] }</> : <><Wrench size={14}/> Fix with AI</>}</button></div>{fixing && <div className="fix-progress" role="status">{["Reviewing what should happen and what went wrong", "Updating the affected project files", "Checking game controls, score, and restart behavior"].map((label, index) => <div className={index <= fixStage ? "fix-progress-step on" : "fix-progress-step"} key={label}><span>{index < fixStage ? "✓" : index === fixStage ? "◌" : "○"}</span>{label}</div>)}</div>}{fixError && <p className="feedback-error" role="alert">{fixError}</p>}{fixMessage && <p className="feedback-success" role="status">{fixMessage}</p>}</section>
+          <section className="feedback-card"><div className="feedback-icon"><Wrench size={16}/></div><div className="feedback-copy"><h2>What’s working? What needs a fix?</h2><p>Tell your AI team what you expected and what happened. It will update the affected files. You can restore a saved version anytime.</p></div><textarea value={feedback} onChange={(event) => { setFeedback(event.target.value); setFixError(""); }} placeholder="Describe a fix, or type ‘revert to previous version’ to undo the last change." maxLength={3000} rows={3} disabled={fixing}/><div className="feedback-actions"><span>{feedback.length}/3000</span><div className="feedback-buttons"><button className="revert-button" onClick={revertPreviousVersion} disabled={fixing || !active.versions?.length} title={active.versions?.length ? "Restore the previous saved version" : "Make a change first to create a previous version"}><RotateCcw size={14}/> Revert previous</button><button onClick={() => void applyFeedback()} disabled={fixing || feedback.trim().length < 8}>{fixing ? <><LoaderCircle className="spin" size={14}/> { ["Reviewing the bug", "Updating the code", "Checking the repair"][fixStage] }</> : /\b(?:revert|rollback|undo|restore)\b|previous version|last version|old version|purane version|pichle version|pehle wala version|wapis/i.test(feedback.trim()) ? <><RotateCcw size={14}/> Revert version</> : <><Wrench size={14}/> Fix with AI</>}</button></div></div>{fixing && <div className="fix-progress" role="status">{["Reviewing what should happen and what went wrong", "Updating the affected project files", "Checking game controls, score, and restart behavior"].map((label, index) => <div className={index <= fixStage ? "fix-progress-step on" : "fix-progress-step"} key={label}><span>{index < fixStage ? "✓" : index === fixStage ? "◌" : "○"}</span>{label}</div>)}</div>}{fixError && <p className="feedback-error" role="alert">{fixError}</p>}{fixMessage && <p className="feedback-success" role="status">{fixMessage}</p>}</section>
         </div>}
       </div>
       <footer className={`footer ${!active ? "footer-landing" : ""}`}><span className="signature"><span>Made By Om Aman Srivastava</span><i/></span>{active && <span>AI Software Builder <b>·</b> v0.1</span>}</footer>

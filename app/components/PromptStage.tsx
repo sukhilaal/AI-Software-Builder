@@ -20,12 +20,18 @@ const modeNames: Record<StageMode, string> = {
   "tic-tac-toe": "Tic-tac-toe, taking shape",
 };
 
-export default function PromptStage({ prompt }: { prompt: string }) {
+export default function PromptStage({ prompt, typing = false, pressedKey = "", pressId = 0 }: { prompt: string; typing?: boolean; pressedKey?: string; pressId?: number }) {
   const mountRef = useRef<HTMLDivElement>(null);
   const setModeRef = useRef<(mode: StageMode) => void>(() => undefined);
+  const setTypingRef = useRef<(typing: boolean) => void>(() => undefined);
+  const pressKeyRef = useRef<(key: string) => void>(() => undefined);
   const currentMode = useMemo(() => chooseMode(prompt), [prompt]);
   const latestModeRef = useRef(currentMode);
   latestModeRef.current = currentMode;
+  const latestTypingRef = useRef(typing);
+  latestTypingRef.current = typing;
+  const latestKeyRef = useRef(pressedKey);
+  latestKeyRef.current = pressedKey;
 
   useEffect(() => {
     let disposed = false;
@@ -36,6 +42,7 @@ export default function PromptStage({ prompt }: { prompt: string }) {
     let disposeScene: () => void = () => {};
     let tweenHandles: Array<{ kill: () => void }> = [];
     let continuousTweens: Array<{ kill: () => void }> = [];
+    let viewTweens: Array<{ kill: () => void }> = [];
 
     void Promise.all([import("three"), import("three/addons/geometries/RoundedBoxGeometry.js"), import("gsap")]).then(([THREE, geometryAddons, gsapModule]) => {
       if (disposed || !mountRef.current) return;
@@ -47,11 +54,16 @@ export default function PromptStage({ prompt }: { prompt: string }) {
           if (!(object instanceof THREE.Mesh)) return;
           object.geometry.dispose();
           const materials = Array.isArray(object.material) ? object.material : [object.material];
-          materials.forEach((material) => material.dispose());
+          materials.forEach((material) => {
+            if (material instanceof THREE.MeshBasicMaterial && material.map) material.map.dispose();
+            material.dispose();
+          });
         });
       };
       const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
       camera.position.set(0, 0.05, 9.2);
+      const cameraTarget = new THREE.Vector3(0, 0, 0);
+      camera.lookAt(cameraTarget);
       const stage = new THREE.Group();
       scene.add(stage);
       scene.add(new THREE.HemisphereLight(0xffffff, 0xb9b9b9, 2.2));
@@ -189,6 +201,48 @@ export default function PromptStage({ prompt }: { prompt: string }) {
       rounded(root, 4.3, 0.13, 1.35, mat(0xc5c5c5, 0.28, 0.09), 0, -1.48, 0.1, 0.06);
       rounded(root, 1.22, 0.045, 0.24, mat(0x969696), 0, -1.57, 0.83, 0.02);
 
+      // A compact keyboard becomes the focus as the visitor starts typing.
+      const keyboard = new THREE.Group();
+      root.add(keyboard);
+      rounded(keyboard, 2.98, 0.03, 1.06, mat(0x747474, 0.46), 0, -1.397, 0.1, 0.04);
+      const keycaps = new Map<string, { mesh: THREE.Mesh; material: THREE.MeshStandardMaterial; y: number }>();
+      const addKey = (label: string, x: number, z: number, width = 0.23) => {
+        const material = mat(0xf5f5f5, 0.32);
+        const mesh = rounded(keyboard, width, 0.045, 0.13, material, x, -1.36, z, 0.018);
+        const labelCanvas = document.createElement("canvas");
+        labelCanvas.width = 256;
+        labelCanvas.height = 128;
+        const context = labelCanvas.getContext("2d");
+        if (context) {
+          context.clearRect(0, 0, labelCanvas.width, labelCanvas.height);
+          context.fillStyle = "#3d3d3d";
+          context.textAlign = "center";
+          context.textBaseline = "middle";
+          context.font = label.length > 3 ? "700 30px Arial" : "700 68px Arial";
+          context.fillText(label, labelCanvas.width / 2, labelCanvas.height / 2, labelCanvas.width - 18);
+          const texture = new THREE.CanvasTexture(labelCanvas);
+          texture.colorSpace = THREE.SRGBColorSpace;
+          const labelPlane = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(width * 0.74, 0.3), 0.075), new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }));
+          labelPlane.rotation.x = -Math.PI / 2;
+          labelPlane.position.y = 0.024;
+          mesh.add(labelPlane);
+        }
+        keycaps.set(label, { mesh, material, y: mesh.position.y });
+      };
+      ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"].forEach((row, rowIndex) => {
+        const step = rowIndex === 2 ? 0.31 : 0.285;
+        const z = [-0.23, -0.05, 0.13][rowIndex];
+        const offset = [0, 0.08, 0.18][rowIndex];
+        [...row].forEach((label, index) => addKey(label, (index - (row.length - 1) / 2) * step + offset, z));
+      });
+      addKey("BACKSPACE", 1.28, -0.43, 0.38);
+      addKey("ENTER", 1.3, 0.31, 0.34);
+      addKey("SHIFT", -1.28, 0.13, 0.42);
+      addKey("CONTROL", -1.23, 0.34, 0.34);
+      addKey("ALT", -0.82, 0.34, 0.3);
+      addKey("SPACE", 0, 0.34, 0.88);
+      addKey("META", 0.84, 0.34, 0.34);
+
       renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "low-power" });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       renderer.setClearColor(0xffffff, 0);
@@ -230,6 +284,28 @@ export default function PromptStage({ prompt }: { prompt: string }) {
       };
       setModeRef.current(latestModeRef.current);
 
+      setTypingRef.current = (isTyping) => {
+        viewTweens.forEach((tween) => tween.kill());
+        const duration = isTyping ? 0.9 : 0.7;
+        viewTweens = [
+          gsap.to(camera.position, { x: 0, y: isTyping ? 1.02 : 0.05, z: isTyping ? 5.7 : 9.2, duration, ease: "power3.inOut", onUpdate: () => camera.lookAt(cameraTarget) }),
+          gsap.to(cameraTarget, { x: 0, y: isTyping ? -1.38 : 0, z: isTyping ? 0.12 : 0, duration, ease: "power3.inOut", onUpdate: () => camera.lookAt(cameraTarget) }),
+        ];
+      };
+      pressKeyRef.current = (pressed) => {
+        const normalized = pressed === " " ? "SPACE" : pressed === "Backspace" ? "BACKSPACE" : pressed === "Enter" ? "ENTER" : pressed.toUpperCase();
+        const keycap = keycaps.get(normalized);
+        if (!keycap) return;
+        gsap.killTweensOf(keycap.mesh.position);
+        gsap.killTweensOf(keycap.material.color);
+        keycap.mesh.position.y = keycap.y;
+        keycap.material.color.setHex(0xc51f33);
+        gsap.to(keycap.mesh.position, { y: keycap.y - 0.038, duration: 0.075, yoyo: true, repeat: 1, ease: "power1.inOut" });
+        gsap.to(keycap.material.color, { r: 0.96, g: 0.96, b: 0.96, duration: 0.34, ease: "power2.out" });
+      };
+      setTypingRef.current(latestTypingRef.current);
+      if (latestKeyRef.current) pressKeyRef.current(latestKeyRef.current);
+
       const clock = new THREE.Clock();
       const render = () => {
         if (disposed || !renderer) return;
@@ -249,15 +325,20 @@ export default function PromptStage({ prompt }: { prompt: string }) {
       resizeObserver?.disconnect();
       removeResizeListener();
       tweenHandles.forEach((tween) => tween.kill());
+      viewTweens.forEach((tween) => tween.kill());
       continuousTweens.forEach((tween) => tween.kill());
       disposeScene();
       renderer?.dispose();
       renderer?.domElement.remove();
       setModeRef.current = () => undefined;
+      setTypingRef.current = () => undefined;
+      pressKeyRef.current = () => undefined;
     };
   }, []);
 
   useEffect(() => setModeRef.current(currentMode), [currentMode]);
+  useEffect(() => setTypingRef.current(typing), [typing]);
+  useEffect(() => { if (pressedKey) pressKeyRef.current(pressedKey); }, [pressedKey, pressId]);
 
   return <section className={`prompt-stage stage-${currentMode}`} aria-label="Animated 3D preview that responds to your prompt">
     <div className="stage-canvas" ref={mountRef}/>

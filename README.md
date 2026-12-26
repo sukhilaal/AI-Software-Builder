@@ -39,6 +39,8 @@ The app's public live site is **[buildbuddy-ai-kappa.vercel.app](https://buildbu
 - Keeps up to ten recent projects in browser storage and exports a project ZIP.
 - Provides a startup screen, animated code mark, typewriter prompt examples, and responsive light-blue interface.
 - Shows a live Three.js preview that changes from a web app to a portfolio or game as the prompt is typed, with GSAP scene transitions.
+- Zooms the 3D laptop toward its labeled keyboard while typing and animates each pressed key.
+- Saves up to ten prior project versions after AI fixes and supports restoring the previous version from the feedback panel or a revert request.
 - Uses a flowing, animated sine-wave progress bar with a rounded endpoint.
 
 ## LLM eval scoreboard
