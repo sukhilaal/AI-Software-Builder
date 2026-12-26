@@ -2,6 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 
 const endpoint = `${(process.env.BUILDBUDDY_EVAL_URL || "https://buildbuddy-ai-kappa.vercel.app").replace(/\/$/, "")}/api/generate`;
 const timeoutMs = Number(process.env.BUILDBUDDY_EVAL_TIMEOUT_MS || 300_000);
+const requestedIds = process.env.BUILDBUDDY_EVAL_CASES?.split(",").map((id) => id.trim()).filter(Boolean);
 
 const cases = [
   {
@@ -135,18 +136,33 @@ async function evaluateCase(testCase) {
   console.log(`Running ${testCase.name}...`);
   let result;
   let error = "";
-  try {
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt: testCase.prompt }),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    const payload = await response.json();
-    if (!response.ok) throw new Error(payload.error || `HTTP ${response.status}`);
-    result = payload;
-  } catch (cause) {
-    error = cause instanceof Error ? cause.message : String(cause);
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: testCase.prompt }),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        if ((response.status === 429 || response.status >= 500) && attempt < 3) {
+          console.warn(`Transient API error for ${testCase.name} (HTTP ${response.status}); retry ${attempt + 1}/3.`);
+          await new Promise((resolve) => setTimeout(resolve, attempt * 1500));
+          continue;
+        }
+        throw new Error(payload.error || `HTTP ${response.status}`);
+      }
+      result = payload;
+      error = "";
+      break;
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : String(cause);
+      if (attempt < 3) {
+        console.warn(`Connection error for ${testCase.name}; retry ${attempt + 1}/3: ${error}`);
+        await new Promise((resolve) => setTimeout(resolve, attempt * 1500));
+      }
+    }
   }
 
   const html = getText(result, "index");
@@ -184,18 +200,27 @@ function formatScoreboard(results) {
   return lines.join("\n");
 }
 
+const casesToRun = requestedIds ? cases.filter((testCase) => requestedIds.includes(testCase.id)) : cases;
+if (requestedIds && casesToRun.length !== new Set(requestedIds).size) throw new Error(`Unknown eval case id. Available ids: ${cases.map((testCase) => testCase.id).join(", ")}`);
+if (!casesToRun.length) throw new Error("No eval cases selected.");
 const results = [];
-for (const testCase of cases) results.push(await evaluateCase(testCase));
+for (const testCase of casesToRun) results.push(await evaluateCase(testCase));
+
+const priorMarkdown = await readFile(new URL("../evals/scoreboard.md", import.meta.url), "utf8").catch(() => "");
+const priorRows = new Map([...priorMarkdown.matchAll(/^\|\s*(.+?)\s*\|\s*(\d+)\/(\d+)\s*\|\s*(Pass|Fail)\s*\|\s*[\d.]+%\s*\|$/gm)].map((match) => [match[1], { id: "", name: match[1], passed: Number(match[2]), total: Number(match[3]), qa: match[4] === "Pass", error: "" }]));
+const currentById = new Map(results.map((result) => [result.id, result]));
+const scoreboardResults = requestedIds ? cases.map((testCase) => currentById.get(testCase.id) || priorRows.get(testCase.name) || { id: testCase.id, name: testCase.name, passed: 0, total: 0, qa: false, error: "Not run" }) : results;
 
 const now = new Date().toISOString();
 const scoreboard = [
   "# LLM evaluation scoreboard",
   "",
-  `Last run: ${now}  `,
+  `Scoreboard updated: ${now}  `,
+  "Each row shows that case's latest run; filtered runs retain earlier rows for unselected cases.",
   `Endpoint: \`${endpoint}\`  `,
   "Scoring: deterministic source checks for each benchmark plus the builder's own QA approval.",
   "",
-  formatScoreboard(results),
+  formatScoreboard(scoreboardResults),
   "",
   "These checks inspect generated source and the builder QA result; they do not execute generated apps in a browser. Run `npm run evals` to refresh.",
   "",
@@ -206,11 +231,11 @@ const readmeUrl = new URL("../README.md", import.meta.url);
 const readme = await readFile(readmeUrl, "utf8");
 const start = "<!-- eval-scoreboard:start -->";
 const end = "<!-- eval-scoreboard:end -->";
-const replacement = `${start}\n${formatScoreboard(results)}\n${end}`;
+const replacement = `${start}\n${formatScoreboard(scoreboardResults)}\n${end}`;
 const sectionPattern = new RegExp(`${start}[\\s\\S]*?${end}`);
 const updatedReadme = sectionPattern.test(readme) ? readme.replace(sectionPattern, replacement) : `${readme.trimEnd()}\n\n${replacement}\n`;
 await writeFile(readmeUrl, updatedReadme, "utf8");
 
-console.log(`\n${formatScoreboard(results)}\n`);
+console.log(`\n${formatScoreboard(scoreboardResults)}\n`);
 console.log("Updated evals/scoreboard.md and the README scoreboard table.");
-if (results.some((result) => result.error || !result.qa)) process.exitCode = 1;
+if (scoreboardResults.some((result) => result.error || !result.qa)) process.exitCode = 1;

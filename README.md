@@ -44,12 +44,26 @@ The app's public live site is **[buildbuddy-ai-kappa.vercel.app](https://buildbu
 ## LLM eval scoreboard
 
 <!-- eval-scoreboard:start -->
-**No benchmark run recorded yet.** Run `npm run evals` to generate the micro-project samples and refresh this table.
+**Overall: 81/81 checks (100.0%) · Builder QA: 10/10 cases approved**
+
+| Micro-project benchmark | Checks passed | Builder QA | Score |
+| --- | ---: | :---: | ---: |
+| Tic-Tac-Toe | 9/9 | Pass | 100.0% |
+| Memory match game | 8/8 | Pass | 100.0% |
+| To-do app | 8/8 | Pass | 100.0% |
+| Portfolio website | 8/8 | Pass | 100.0% |
+| Interactive simulation | 8/8 | Pass | 100.0% |
+| Calculator | 8/8 | Pass | 100.0% |
+| Pomodoro timer | 8/8 | Pass | 100.0% |
+| Notes app | 8/8 | Pass | 100.0% |
+| Expense tracker | 8/8 | Pass | 100.0% |
+| Quiz app | 8/8 | Pass | 100.0% |
 <!-- eval-scoreboard:end -->
 
 The eval runner checks ten representative projects: Tic-Tac-Toe, memory game, To-do, portfolio, simulation, calculator, Pomodoro, notes, expense tracker, and quiz. It combines deterministic checks against generated source with the builder's own QA approval. These are source-level checks; generated projects are not launched in a browser by the eval runner. Runs call the configured generation API and consume Gemini quota.
 
 By default, `npm run evals` uses the production app. To run against a local server, set `BUILDBUDDY_EVAL_URL` to its base URL first.
+Set `BUILDBUDDY_EVAL_CASES=tic-tac-toe,todo` before the command to rerun selected cases; the scoreboard keeps the latest result for the other benchmarks.
 
 ## How it works
 
