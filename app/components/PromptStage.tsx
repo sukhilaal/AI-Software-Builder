@@ -288,8 +288,9 @@ export default function PromptStage({ prompt, typing = false, pressedKey = "", p
         viewTweens.forEach((tween) => tween.kill());
         const duration = isTyping ? 0.9 : 0.7;
         viewTweens = [
-          gsap.to(camera.position, { x: 0, y: isTyping ? 1.02 : 0.05, z: isTyping ? 5.7 : 9.2, duration, ease: "power3.inOut", onUpdate: () => camera.lookAt(cameraTarget) }),
-          gsap.to(cameraTarget, { x: 0, y: isTyping ? -1.38 : 0, z: isTyping ? 0.12 : 0, duration, ease: "power3.inOut", onUpdate: () => camera.lookAt(cameraTarget) }),
+          // Move over the keyboard and look almost straight down so its key layout reads clearly.
+          gsap.to(camera.position, { x: 0, y: isTyping ? 5.6 : 0.05, z: isTyping ? 1.9 : 9.2, duration, ease: "power3.inOut", onUpdate: () => camera.lookAt(cameraTarget) }),
+          gsap.to(cameraTarget, { x: 0, y: isTyping ? -1.39 : 0, z: isTyping ? 0.1 : 0, duration, ease: "power3.inOut", onUpdate: () => camera.lookAt(cameraTarget) }),
         ];
       };
       pressKeyRef.current = (pressed) => {
