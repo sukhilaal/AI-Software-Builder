@@ -41,6 +41,16 @@ The app's public live site is **[buildbuddy-ai-kappa.vercel.app](https://buildbu
 - Shows a live Three.js preview that changes from a web app to a portfolio or game as the prompt is typed, with GSAP scene transitions.
 - Uses a flowing, animated sine-wave progress bar with a rounded endpoint.
 
+## LLM eval scoreboard
+
+<!-- eval-scoreboard:start -->
+**No benchmark run recorded yet.** Run `npm run evals` to generate the micro-project samples and refresh this table.
+<!-- eval-scoreboard:end -->
+
+The eval runner checks ten representative projects: Tic-Tac-Toe, memory game, To-do, portfolio, simulation, calculator, Pomodoro, notes, expense tracker, and quiz. It combines deterministic checks against generated source with the builder's own QA approval. These are source-level checks; generated projects are not launched in a browser by the eval runner. Runs call the configured generation API and consume Gemini quota.
+
+By default, `npm run evals` uses the production app. To run against a local server, set `BUILDBUDDY_EVAL_URL` to its base URL first.
+
 ## How it works
 
 1. **Planner** turns the idea into a project description, feature list, and safe file list.
